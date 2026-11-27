@@ -1,0 +1,166 @@
+<Window x:Class="Kestrel.App.Views.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:conv="clr-namespace:Kestrel.App.Converters"
+        Title="设置 - Kestrel OCR"
+        Width="620"
+        Height="560"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner">
+    <Window.Resources>
+        <conv:InverseBoolConverter x:Key="InverseBool" />
+    </Window.Resources>
+
+    <Grid Background="{StaticResource Brush.WorkspaceBg}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <ScrollViewer Grid.Row="0" Padding="20,16">
+            <StackPanel>
+                <!-- Model & Mirror Card -->
+                <Border Style="{StaticResource IndustrialCard}" Margin="0,0,0,14">
+                    <StackPanel>
+                        <TextBlock Text="模型与国内镜像源" FontSize="15" FontWeight="Bold" Margin="0,0,0,12" />
+
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="115" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <TextBlock Grid.Row="0" Grid.Column="0" Text="镜像源：" VerticalAlignment="Center" />
+                            <ComboBox Grid.Row="0" Grid.Column="1"
+                                      ItemsSource="{Binding Mirrors}"
+                                      SelectedValue="{Binding SelectedMirrorId}"
+                                      SelectedValuePath="Id"
+                                      DisplayMemberPath="DisplayName"
+                                      Padding="8,5" />
+                            <Button Grid.Row="0" Grid.Column="2"
+                                    Content="测试连通性"
+                                    Style="{StaticResource SecondaryButton}"
+                                    Command="{Binding TestMirrorLatencyCommand}"
+                                    IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                    Margin="8,0,0,0" />
+
+                            <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2"
+                                       Text="{Binding LatencyResultText}"
+                                       Style="{StaticResource MonoNumberText}"
+                                       FontSize="12.5"
+                                       Foreground="{StaticResource Brush.TextSecondary}"
+                                       Margin="0,6,0,10" />
+
+                            <TextBlock Grid.Row="2" Grid.Column="0" Text="模型目录：" VerticalAlignment="Center" />
+                            <TextBox Grid.Row="2" Grid.Column="1"
+                                     Text="{Binding ModelDirectory}"
+                                     Style="{StaticResource MonoNumberTextBox}"
+                                     IsReadOnly="True" />
+                            <Button Grid.Row="2" Grid.Column="2"
+                                    Content="浏览..."
+                                    Style="{StaticResource SecondaryButton}"
+                                    Click="BrowseModelDir_Click"
+                                    Margin="8,0,0,0" />
+                        </Grid>
+
+                        <DockPanel Margin="0,12,0,0">
+                            <TextBlock Text="{Binding ModelStatusText}"
+                                       VerticalAlignment="Center"
+                                       Foreground="{StaticResource Brush.TextSecondary}" />
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button Content="检查/补全模型"
+                                        Style="{StaticResource SecondaryButton}"
+                                        Command="{Binding RedownloadMissingCommand}"
+                                        IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                        Margin="0,0,8,0" />
+                                <Button Content="清理缓存"
+                                        Style="{StaticResource SecondaryButton}"
+                                        Command="{Binding ClearModelCacheCommand}"
+                                        IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}" />
+                            </StackPanel>
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Performance & Recognition Card -->
+                <Border Style="{StaticResource IndustrialCard}" Margin="0,0,0,14">
+                    <StackPanel>
+                        <TextBlock Text="性能与识别校对" FontSize="15" FontWeight="Bold" Margin="0,0,0,12" />
+
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="165" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="70" />
+                            </Grid.ColumnDefinitions>
+
+                            <TextBlock Grid.Row="0" Grid.Column="0" Text="CPU 最大推理线程数：" VerticalAlignment="Center" />
+                            <Slider Grid.Row="0" Grid.Column="1"
+                                    Minimum="1"
+                                    Maximum="{Binding MaxProcessorCount}"
+                                    TickFrequency="1"
+                                    IsSnapToTickEnabled="True"
+                                    Value="{Binding MaxCpuThreads}"
+                                    VerticalAlignment="Center" />
+                            <TextBlock Grid.Row="0" Grid.Column="2"
+                                       Text="{Binding MaxCpuThreads}"
+                                       Style="{StaticResource MonoNumberText}"
+                                       HorizontalAlignment="Right"
+                                       VerticalAlignment="Center" />
+
+                            <TextBlock Grid.Row="1" Grid.Column="0" Text="低置信度告警阈值：" VerticalAlignment="Center" Margin="0,14,0,0" />
+                            <Slider Grid.Row="1" Grid.Column="1"
+                                    Minimum="0.50"
+                                    Maximum="0.99"
+                                    TickFrequency="0.01"
+                                    IsSnapToTickEnabled="True"
+                                    Value="{Binding LowConfidenceThreshold}"
+                                    VerticalAlignment="Center"
+                                    Margin="0,14,0,0" />
+                            <TextBlock Grid.Row="1" Grid.Column="2"
+                                       Text="{Binding LowConfidenceThreshold, StringFormat=P0}"
+                                       Style="{StaticResource MonoNumberText}"
+                                       HorizontalAlignment="Right"
+                                       VerticalAlignment="Center"
+                                       Margin="0,14,0,0" />
+
+                            <CheckBox Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3"
+                                      Content="手机拍照自动检测横置并转正（90° / 270°）"
+                                      IsChecked="{Binding AutoOrientEnabled}"
+                                      Margin="0,16,0,0" />
+
+                            <CheckBox Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="3"
+                                      Content="表格批量导出默认合并到同一个 Excel 工作簿（每页一个 Sheet）"
+                                      IsChecked="{Binding TableExportMergeWorkbook}"
+                                      Margin="0,10,0,0" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Footer -->
+        <Border Grid.Row="1"
+                Background="{StaticResource Brush.PanelBg}"
+                BorderBrush="{StaticResource Brush.PanelBorder}"
+                BorderThickness="0,1,0,0"
+                Padding="20,12">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="取消" Style="{StaticResource SecondaryButton}" Click="Cancel_Click" Margin="0,0,10,0" />
+                <Button Content="保存设置" Style="{StaticResource PrimaryButton}" Click="Save_Click" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

@@ -1,0 +1,43 @@
+<UserControl x:Class="Kestrel.App.Views.TableResultPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Background="{StaticResource Brush.WorkspaceBg}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0"
+                Background="{StaticResource Brush.PanelBg}"
+                BorderBrush="{StaticResource Brush.PanelBorder}"
+                BorderThickness="0,0,0,1"
+                Padding="12,10">
+            <DockPanel>
+                <Button DockPanel.Dock="Right"
+                        Content="复制整表 (TSV)"
+                        Style="{StaticResource SecondaryButton}"
+                        Click="CopyTsv_Click" />
+                <TextBlock x:Name="GridSummaryText"
+                           Text="通用表格编辑区"
+                           FontWeight="SemiBold"
+                           VerticalAlignment="Center" />
+            </DockPanel>
+        </Border>
+
+        <TextBlock Grid.Row="1"
+                   x:Name="EmptyHintText"
+                   Text="识别完成后，此处以合并单元格网格展示可编辑表格"
+                   Foreground="{StaticResource Brush.TextSecondary}"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center" />
+
+        <ScrollViewer Grid.Row="1"
+                      x:Name="TableScroll"
+                      Visibility="Collapsed"
+                      HorizontalScrollBarVisibility="Auto"
+                      VerticalScrollBarVisibility="Auto"
+                      Padding="12">
+            <Grid x:Name="DynamicTableGrid" Background="White" />
+        </ScrollViewer>
+    </Grid>
+</UserControl>

@@ -1,0 +1,228 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Industrial Color Tokens -->
+    <Color x:Key="Color.ToolbarBg">#1E2228</Color>
+    <Color x:Key="Color.ToolbarBorder">#2E343E</Color>
+    <Color x:Key="Color.WorkspaceBg">#F3F5F8</Color>
+    <Color x:Key="Color.PanelBg">#FFFFFF</Color>
+    <Color x:Key="Color.PanelAltBg">#F8FAFC</Color>
+    <Color x:Key="Color.PanelBorder">#D0D7E2</Color>
+    <Color x:Key="Color.TextPrimary">#14181F</Color>
+    <Color x:Key="Color.TextSecondary">#4B5563</Color>
+    <Color x:Key="Color.TextOnDark">#F4F6F9</Color>
+    <Color x:Key="Color.AccentBlue">#1B5FD9</Color>
+    <Color x:Key="Color.AccentBlueHover">#164EB5</Color>
+    <Color x:Key="Color.AccentBluePressed">#123F94</Color>
+    <Color x:Key="Color.StatusGreen">#16A34A</Color>
+    <Color x:Key="Color.StatusAmber">#D97706</Color>
+    <Color x:Key="Color.StatusRed">#DC2626</Color>
+    <Color x:Key="Color.StatusSlate">#94A3B8</Color>
+    <Color x:Key="Color.AlertRedBg">#FEF2F2</Color>
+    <Color x:Key="Color.AlertAmberBg">#FFFBEB</Color>
+
+    <SolidColorBrush x:Key="Brush.ToolbarBg" Color="{StaticResource Color.ToolbarBg}" />
+    <SolidColorBrush x:Key="Brush.ToolbarBorder" Color="{StaticResource Color.ToolbarBorder}" />
+    <SolidColorBrush x:Key="Brush.WorkspaceBg" Color="{StaticResource Color.WorkspaceBg}" />
+    <SolidColorBrush x:Key="Brush.PanelBg" Color="{StaticResource Color.PanelBg}" />
+    <SolidColorBrush x:Key="Brush.PanelAltBg" Color="{StaticResource Color.PanelAltBg}" />
+    <SolidColorBrush x:Key="Brush.PanelBorder" Color="{StaticResource Color.PanelBorder}" />
+    <SolidColorBrush x:Key="Brush.TextPrimary" Color="{StaticResource Color.TextPrimary}" />
+    <SolidColorBrush x:Key="Brush.TextSecondary" Color="{StaticResource Color.TextSecondary}" />
+    <SolidColorBrush x:Key="Brush.TextOnDark" Color="{StaticResource Color.TextOnDark}" />
+    <SolidColorBrush x:Key="Brush.AccentBlue" Color="{StaticResource Color.AccentBlue}" />
+    <SolidColorBrush x:Key="Brush.AccentBlueHover" Color="{StaticResource Color.AccentBlueHover}" />
+    <SolidColorBrush x:Key="Brush.AccentBluePressed" Color="{StaticResource Color.AccentBluePressed}" />
+    <SolidColorBrush x:Key="Brush.StatusGreen" Color="{StaticResource Color.StatusGreen}" />
+    <SolidColorBrush x:Key="Brush.StatusAmber" Color="{StaticResource Color.StatusAmber}" />
+    <SolidColorBrush x:Key="Brush.StatusRed" Color="{StaticResource Color.StatusRed}" />
+    <SolidColorBrush x:Key="Brush.StatusSlate" Color="{StaticResource Color.StatusSlate}" />
+    <SolidColorBrush x:Key="Brush.AlertRedBg" Color="{StaticResource Color.AlertRedBg}" />
+    <SolidColorBrush x:Key="Brush.AlertAmberBg" Color="{StaticResource Color.AlertAmberBg}" />
+
+    <FontFamily x:Key="Font.Ui">Microsoft YaHei UI, Segoe UI</FontFamily>
+    <FontFamily x:Key="Font.Mono">Cascadia Mono, Consolas, Courier New</FontFamily>
+
+    <Style TargetType="Window">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Ui}" />
+        <Setter Property="FontSize" Value="13.5" />
+        <Setter Property="Foreground" Value="{StaticResource Brush.TextPrimary}" />
+        <Setter Property="Background" Value="{StaticResource Brush.WorkspaceBg}" />
+    </Style>
+
+    <Style x:Key="MonoNumberText" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Mono}" />
+    </Style>
+
+    <Style x:Key="MonoNumberTextBox" TargetType="TextBox">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Mono}" />
+        <Setter Property="Padding" Value="8,5" />
+        <Setter Property="BorderBrush" Value="{StaticResource Brush.PanelBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Background" Value="{StaticResource Brush.PanelBg}" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+
+    <Style x:Key="FieldTextBox" TargetType="TextBox">
+        <Setter Property="Padding" Value="8,5" />
+        <Setter Property="BorderBrush" Value="{StaticResource Brush.PanelBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Background" Value="{StaticResource Brush.PanelBg}" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+
+    <!-- Primary Industrial Action Button -->
+    <Style x:Key="PrimaryButton" TargetType="Button">
+        <Setter Property="Background" Value="{StaticResource Brush.AccentBlue}" />
+        <Setter Property="Foreground" Value="White" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Padding" Value="16,8" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd"
+                            Background="{TemplateBinding Background}"
+                            CornerRadius="4"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource Brush.AccentBlueHover}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource Brush.AccentBluePressed}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Bd" Property="Opacity" Value="0.55" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Secondary Light Panel Button -->
+    <Style x:Key="SecondaryButton" TargetType="Button">
+        <Setter Property="Background" Value="{StaticResource Brush.PanelBg}" />
+        <Setter Property="Foreground" Value="{StaticResource Brush.TextPrimary}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Brush.PanelBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="FontSize" Value="13.5" />
+        <Setter Property="Padding" Value="12,6" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="4"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="#EDF2F7" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="#E2E8F0" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Bd" Property="Opacity" Value="0.5" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Dark Toolbar Button -->
+    <Style x:Key="ToolbarButton" TargetType="Button">
+        <Setter Property="Background" Value="#2A3039" />
+        <Setter Property="Foreground" Value="{StaticResource Brush.TextOnDark}" />
+        <Setter Property="BorderBrush" Value="#3D4552" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="FontSize" Value="13.5" />
+        <Setter Property="Padding" Value="14,7" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="4"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="#363E4A" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="#20252C" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Bd" Property="Opacity" Value="0.45" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Mode Switch ToggleButton -->
+    <Style x:Key="ModeToggleButton" TargetType="RadioButton">
+        <Setter Property="Foreground" Value="#CBD5E1" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Padding" Value="16,7" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Border x:Name="Bd"
+                            Background="{TemplateBinding Background}"
+                            CornerRadius="4"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource Brush.AccentBlue}" />
+                            <Setter Property="Foreground" Value="White" />
+                        </Trigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsChecked" Value="False" />
+                                <Condition Property="IsMouseOver" Value="True" />
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="Bd" Property="Background" Value="#2C333D" />
+                        </MultiTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="DangerToolbarButton" TargetType="Button" BasedOn="{StaticResource ToolbarButton}">
+        <Setter Property="Background" Value="#991B1B" />
+        <Setter Property="BorderBrush" Value="#B91C1C" />
+    </Style>
+
+    <Style x:Key="IndustrialCard" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource Brush.PanelBg}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Brush.PanelBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Padding" Value="12" />
+    </Style>
+
+</ResourceDictionary>
