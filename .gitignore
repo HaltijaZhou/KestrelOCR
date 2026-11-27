@@ -1,0 +1,26 @@
+# .NET build artifacts
+bin/
+obj/
+publish/
+artifacts/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Visual Studio / Rider / VS Code
+.vs/
+.idea/
+.vscode/
+
+# Local test models & downloaded weights (never commit .onnx weights)
+models/
+*.onnx
+*.part
+
+# Logs and temp files
+logs/
+*.log
+*.tmp
+TestResults/
+coverage/

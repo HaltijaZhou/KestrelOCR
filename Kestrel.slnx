@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Kestrel.App/Kestrel.App.csproj" />
+    <Project Path="src/Kestrel.Core/Kestrel.Core.csproj" />
+    <Project Path="src/Kestrel.Ocr/Kestrel.Ocr.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Kestrel.Tests/Kestrel.Tests.csproj" />
+  </Folder>
+</Solution>

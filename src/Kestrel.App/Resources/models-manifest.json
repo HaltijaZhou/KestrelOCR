@@ -1,0 +1,97 @@
+{
+  "manifestVersion": "1.0.0",
+  "mirrors": [
+    {
+      "id": "modelscope",
+      "displayName": "ModelScope 魔搭社区（国内默认首选）",
+      "description": "国内高速 CDN 直连，适合绝大多数家庭与办公网络。",
+      "isDefault": true
+    },
+    {
+      "id": "hf-mirror",
+      "displayName": "HF-Mirror 国内镜像",
+      "description": "HuggingFace 国内镜像站备用线路。",
+      "isDefault": false
+    },
+    {
+      "id": "github",
+      "displayName": "GitHub / 官方源（海外或代理）",
+      "description": "海外原始仓库直连。",
+      "isDefault": false
+    }
+  ],
+  "files": [
+    {
+      "id": "ppocrv4-det",
+      "role": "det",
+      "relativePath": "ocr/ch_PP-OCRv4_det_mobile.onnx",
+      "expectedBytes": 4745517,
+      "sha256": "d2a7720d45a54257208b1e13e36a8479894cb74155a5efe29462512d42f49da9",
+      "mirrorUrls": {
+        "modelscope": "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/master/onnx/PP-OCRv4/det/ch_PP-OCRv4_det_mobile.onnx",
+        "hf-mirror": "https://hf-mirror.com/SWHL/RapidOCR/resolve/main/PP-OCRv4/ch_PP-OCRv4_det_infer.onnx",
+        "github": "https://huggingface.co/SWHL/RapidOCR/resolve/main/PP-OCRv4/ch_PP-OCRv4_det_infer.onnx"
+      }
+    },
+    {
+      "id": "ppocr-cls",
+      "role": "cls",
+      "relativePath": "ocr/ch_ppocr_mobile_v2.0_cls_mobile.onnx",
+      "expectedBytes": 585532,
+      "sha256": "e47acedf663230f8863ff1ab0e64dd2d82b838fceb5957146dab185a89d6215c",
+      "mirrorUrls": {
+        "modelscope": "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/master/onnx/PP-OCRv4/cls/ch_ppocr_mobile_v2.0_cls_mobile.onnx",
+        "hf-mirror": "https://hf-mirror.com/SWHL/RapidOCR/resolve/main/PP-OCRv4/ch_ppocr_mobile_v2.0_cls_infer.onnx",
+        "github": "https://huggingface.co/SWHL/RapidOCR/resolve/main/PP-OCRv4/ch_ppocr_mobile_v2.0_cls_infer.onnx"
+      }
+    },
+    {
+      "id": "ppocrv4-rec",
+      "role": "rec",
+      "relativePath": "ocr/ch_PP-OCRv4_rec_mobile.onnx",
+      "expectedBytes": 10857958,
+      "sha256": "48fc40f24f6d2a207a2b1091d3437eb3cc3eb6b676dc3ef9c37384005483683b",
+      "mirrorUrls": {
+        "modelscope": "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/master/onnx/PP-OCRv4/rec/ch_PP-OCRv4_rec_mobile.onnx",
+        "hf-mirror": "https://hf-mirror.com/SWHL/RapidOCR/resolve/main/PP-OCRv4/ch_PP-OCRv4_rec_infer.onnx",
+        "github": "https://huggingface.co/SWHL/RapidOCR/resolve/main/PP-OCRv4/ch_PP-OCRv4_rec_infer.onnx"
+      }
+    },
+    {
+      "id": "ppocr-keys",
+      "role": "keys",
+      "relativePath": "ocr/ppocr_keys_v1.txt",
+      "expectedBytes": 26249,
+      "sha256": "28b2362ad4ab2dc38769aa72feb535e3a9ddb3fd2a7585a05920e6393b1dc7f7",
+      "mirrorUrls": {
+        "modelscope": "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/master/paddle/PP-OCRv4/rec/ch_PP-OCRv4_rec_mobile/ppocr_keys_v1.txt",
+        "hf-mirror": "https://ghfast.top/https://raw.githubusercontent.com/PaddlePaddle/PaddleOCR/main/ppocr/utils/ppocr_keys_v1.txt",
+        "github": "https://raw.githubusercontent.com/PaddlePaddle/PaddleOCR/main/ppocr/utils/ppocr_keys_v1.txt"
+      }
+    },
+    {
+      "id": "slanet-plus",
+      "role": "table_model",
+      "relativePath": "table/slanet-plus.onnx",
+      "expectedBytes": 7758305,
+      "sha256": "d57a942af6a2f57d6a4a0372573c696a2379bf5857c45e2ac69993f3b334514b",
+      "mirrorUrls": {
+        "modelscope": "https://www.modelscope.cn/models/RapidAI/RapidTable/resolve/master/slanet-plus.onnx",
+        "hf-mirror": "https://hf-mirror.com/RapidAI/RapidTable/resolve/main/slanet-plus.onnx",
+        "github": "https://huggingface.co/RapidAI/RapidTable/resolve/main/slanet-plus.onnx"
+      }
+    },
+    {
+      "id": "table-structure-dict",
+      "role": "table_dict",
+      "relativePath": "table/table_structure_dict_ch.txt",
+      "expectedBytes": 578,
+      "sha256": "68d344a84b726e043f390122240ff2b2ced2949b2a80ce9b61ae955054d190ef",
+      "mirrorUrls": {
+        "modelscope": "https://ghfast.top/https://raw.githubusercontent.com/PaddlePaddle/PaddleOCR/main/ppocr/utils/dict/table_structure_dict_ch.txt",
+        "hf-mirror": "https://ghfast.top/https://raw.githubusercontent.com/PaddlePaddle/PaddleOCR/main/ppocr/utils/dict/table_structure_dict_ch.txt",
+        "github": "https://raw.githubusercontent.com/PaddlePaddle/PaddleOCR/main/ppocr/utils/dict/table_structure_dict_ch.txt"
+      }
+    }
+  ]
+}
