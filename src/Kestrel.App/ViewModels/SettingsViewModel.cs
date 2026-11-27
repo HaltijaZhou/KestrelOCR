@@ -107,7 +107,8 @@ public partial class SettingsViewModel : ObservableObject
             {
                 ModelStatusText = $"正在下载 {p.CurrentFileId} ({p.CompletedFiles + 1}/{p.TotalFiles})...";
             });
-            await _downloadService.DownloadMissingAsync(_manifest, ModelDirectory, SelectedMirrorId, progress);
+            var usedMirror = await _downloadService.DownloadMissingWithFallbackAsync(_manifest, ModelDirectory, SelectedMirrorId, progress);
+            SelectedMirrorId = usedMirror;
             RefreshModelStatus();
         }
         catch (Exception ex)

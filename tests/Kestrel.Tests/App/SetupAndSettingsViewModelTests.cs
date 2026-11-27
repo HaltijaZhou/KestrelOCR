@@ -102,4 +102,78 @@ public class SetupAndSettingsViewModelTests
             Directory.Delete(tempDir, recursive: true);
         }
     }
+
+    [Fact]
+    public async Task ModelSetupViewModel_AutoSelectAndDownloadAsync_PicksWorkingMirrorAutomatically()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), "KestrelAutoSetup_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+
+        try
+        {
+            var payload = Encoding.UTF8.GetBytes("auto-downloaded-model");
+            var manifest = new ModelManifest
+            {
+                Mirrors =
+                [
+                    new ModelMirrorInfo { Id = "modelscope", DisplayName = "ModelScope", IsDefault = true },
+                    new ModelMirrorInfo { Id = "hf-mirror", DisplayName = "HF-Mirror", IsDefault = false }
+                ],
+                Files =
+                [
+                    new ModelFileEntry
+                    {
+                        Id = "det",
+                        Role = "det",
+                        RelativePath = "ocr/det.onnx",
+                        ExpectedBytes = payload.Length,
+                        Sha256 = Sha256Hex(payload),
+                        MirrorUrls = new()
+                        {
+                            ["hf-mirror"] = "https://unreachable.local/det.onnx",
+                            ["modelscope"] = "https://fast.local/det.onnx"
+                        }
+                    }
+                ]
+            };
+
+            var handler = new StubHandler(req =>
+            {
+                if (req.RequestUri!.Host == "unreachable.local")
+                {
+                    throw new HttpRequestException("No network route");
+                }
+
+                return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = new ByteArrayContent(payload)
+                };
+            });
+
+            var store = new SettingsStore(Path.Combine(tempDir, "settings.json"));
+            var settings = new AppSettings
+            {
+                ModelDirectory = Path.Combine(tempDir, "models"),
+                SelectedMirrorId = "hf-mirror" // Simulate stale broken selection
+            };
+
+            var vm = new ModelSetupViewModel(manifest, new ModelDownloadService(new HttpClient(handler)), store, settings);
+            await vm.AutoSelectAndDownloadAsync();
+
+            Assert.True(vm.IsReady);
+            Assert.Equal("modelscope", vm.SelectedMirrorId);
+            Assert.Equal("modelscope", store.Load().SelectedMirrorId);
+            Assert.Null(vm.ErrorMessage);
+        }
+        finally
+        {
+            Directory.Delete(tempDir, recursive: true);
+        }
+    }
+
+    private sealed class StubHandler(Func<HttpRequestMessage, HttpResponseMessage> responder) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(responder(request));
+    }
 }

@@ -54,6 +54,7 @@ public sealed class ModelVerificationException : Exception
 
 public sealed class ModelDownloadService
 {
+    private const string DefaultUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) KestrelOCR/0.1";
     private readonly HttpClient _httpClient;
 
     public ModelDownloadService(HttpClient? httpClient = null)
@@ -66,9 +67,9 @@ public sealed class ModelDownloadService
         {
             _httpClient = new HttpClient
             {
-                Timeout = TimeSpan.FromMinutes(10)
+                Timeout = TimeSpan.FromMinutes(3)
             };
-            _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) KestrelOCR/0.1");
+            _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd(DefaultUserAgent);
         }
     }
 
@@ -109,12 +110,89 @@ public sealed class ModelDownloadService
         return new ModelIntegrityReport(modelDir, statuses);
     }
 
-    public async Task DownloadMissingAsync(
+    public async Task<string> SelectFastestMirrorAsync(
+        ModelManifest manifest,
+        string? preferredMirrorId = null,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(manifest);
+        if (manifest.Mirrors.Count == 0)
+        {
+            return string.IsNullOrWhiteSpace(preferredMirrorId) ? "modelscope" : preferredMirrorId;
+        }
+
+        var probeTasks = manifest.Mirrors.Select(async mirror =>
+        {
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeoutCts.CancelAfter(TimeSpan.FromSeconds(5));
+            var latency = await ProbeMirrorLatencyAsync(manifest, mirror.Id, timeoutCts.Token).ConfigureAwait(false);
+            return (Mirror: mirror, Latency: latency);
+        }).ToList();
+
+        var results = await Task.WhenAll(probeTasks).ConfigureAwait(false);
+
+        var reachable = results
+            .Where(r => r.Latency.HasValue)
+            .OrderBy(r => r.Latency!.Value)
+            .ToList();
+
+        if (reachable.Count > 0)
+        {
+            // Prefer default domestic mirror (e.g. modelscope) if its latency is within 250ms of the fastest
+            var defaultReachable = reachable.FirstOrDefault(r => r.Mirror.IsDefault);
+            if (defaultReachable.Mirror is not null &&
+                defaultReachable.Latency!.Value <= reachable[0].Latency!.Value + TimeSpan.FromMilliseconds(250))
+            {
+                return defaultReachable.Mirror.Id;
+            }
+
+            return reachable[0].Mirror.Id;
+        }
+
+        if (!string.IsNullOrWhiteSpace(preferredMirrorId) &&
+            manifest.Mirrors.Any(m => string.Equals(m.Id, preferredMirrorId, StringComparison.OrdinalIgnoreCase)))
+        {
+            return preferredMirrorId;
+        }
+
+        return manifest.Mirrors.FirstOrDefault(m => m.IsDefault)?.Id ?? manifest.Mirrors[0].Id;
+    }
+
+    public Task DownloadMissingAsync(
         ModelManifest manifest,
         string modelDir,
         string mirrorId,
         IProgress<ModelDownloadProgress>? progress = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default) =>
+        DownloadMissingInternalAsync(
+            manifest,
+            modelDir,
+            mirrorId,
+            allowMirrorFallback: false,
+            progress,
+            ct);
+
+    public Task<string> DownloadMissingWithFallbackAsync(
+        ModelManifest manifest,
+        string modelDir,
+        string primaryMirrorId,
+        IProgress<ModelDownloadProgress>? progress = null,
+        CancellationToken ct = default) =>
+        DownloadMissingInternalAsync(
+            manifest,
+            modelDir,
+            primaryMirrorId,
+            allowMirrorFallback: true,
+            progress,
+            ct);
+
+    private async Task<string> DownloadMissingInternalAsync(
+        ModelManifest manifest,
+        string modelDir,
+        string mirrorId,
+        bool allowMirrorFallback,
+        IProgress<ModelDownloadProgress>? progress,
+        CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(manifest);
         ArgumentException.ThrowIfNullOrWhiteSpace(modelDir);
@@ -125,95 +203,66 @@ public sealed class ModelDownloadService
         var pending = report.MissingOrCorrupt;
         if (pending.Count == 0)
         {
-            return;
+            return mirrorId;
         }
 
         var totalBytes = pending.Sum(p => Math.Max(0, p.Entry.ExpectedBytes));
         long completedBytesBeforeCurrent = 0;
+        var lastSuccessfulMirror = mirrorId;
 
         for (var i = 0; i < pending.Count; i++)
         {
             ct.ThrowIfCancellationRequested();
             var item = pending[i];
             var entry = item.Entry;
-            var url = manifest.GetUrl(entry, mirrorId);
-            var targetPath = item.LocalPath;
-            var targetDir = Path.GetDirectoryName(targetPath);
-            if (!string.IsNullOrWhiteSpace(targetDir))
+            var candidateMirrors = BuildCandidateMirrors(manifest, entry, lastSuccessfulMirror, allowMirrorFallback);
+
+            Exception? lastError = null;
+            var succeeded = false;
+
+            foreach (var candidateMirror in candidateMirrors)
             {
-                Directory.CreateDirectory(targetDir);
-            }
-
-            var partPath = targetPath + ".part";
-            var existingPartBytes = File.Exists(partPath) ? new FileInfo(partPath).Length : 0L;
-
-            if (entry.ExpectedBytes > 0 && existingPartBytes > entry.ExpectedBytes)
-            {
-                File.Delete(partPath);
-                existingPartBytes = 0L;
-            }
-
-            using var request = new HttpRequestMessage(HttpMethod.Get, url);
-            if (existingPartBytes > 0)
-            {
-                request.Headers.Range = new RangeHeaderValue(existingPartBytes, null);
-            }
-
-            using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct)
-                .ConfigureAwait(false);
-
-            if (response.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable)
-            {
-                if (File.Exists(partPath))
+                ct.ThrowIfCancellationRequested();
+                try
                 {
-                    File.Delete(partPath);
+                    await DownloadSingleFileAsync(
+                        manifest,
+                        entry,
+                        item.LocalPath,
+                        candidateMirror,
+                        i,
+                        pending.Count,
+                        completedBytesBeforeCurrent,
+                        totalBytes,
+                        progress,
+                        ct).ConfigureAwait(false);
+
+                    lastSuccessfulMirror = candidateMirror;
+                    succeeded = true;
+                    break;
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception ex) when (allowMirrorFallback)
+                {
+                    lastError = ex;
+                    TryDeleteFile(item.LocalPath + ".part");
+                }
+            }
+
+            if (!succeeded)
+            {
+                if (lastError is not null)
+                {
+                    throw lastError;
                 }
 
-                await DownloadFullAsync(url, partPath, entry, i, pending.Count, completedBytesBeforeCurrent, totalBytes, progress, ct)
-                    .ConfigureAwait(false);
-            }
-            else
-            {
-                response.EnsureSuccessStatusCode();
-                var appendMode = existingPartBytes > 0 && response.StatusCode == HttpStatusCode.PartialContent;
-                if (!appendMode && existingPartBytes > 0)
-                {
-                    existingPartBytes = 0;
-                }
-
-                var contentLength = response.Content.Headers.ContentLength;
-                var fileTotalBytes = entry.ExpectedBytes > 0
-                    ? entry.ExpectedBytes
-                    : (appendMode && contentLength.HasValue ? existingPartBytes + contentLength.Value : contentLength ?? 0);
-
-                await WriteStreamToPartAsync(
-                    response,
-                    partPath,
-                    appendMode,
-                    existingPartBytes,
-                    fileTotalBytes,
-                    entry.Id,
-                    i,
-                    pending.Count,
-                    completedBytesBeforeCurrent,
-                    totalBytes,
-                    progress,
-                    ct).ConfigureAwait(false);
+                throw new HttpRequestException($"Unable to download model '{entry.Id}' from any mirror.");
             }
 
-            var actualSha = await ComputeSha256Async(partPath, ct).ConfigureAwait(false);
-            var actualLength = new FileInfo(partPath).Length;
-
-            if ((entry.ExpectedBytes > 0 && actualLength != entry.ExpectedBytes) ||
-                (!string.IsNullOrWhiteSpace(entry.Sha256) &&
-                 !string.Equals(actualSha, entry.Sha256, StringComparison.OrdinalIgnoreCase)))
-            {
-                TryDeleteFile(partPath);
-                throw new ModelVerificationException(
-                    $"Model '{entry.Id}' failed integrity verification from '{mirrorId}' (size={actualLength}, expectedSize={entry.ExpectedBytes}, sha256={actualSha}, expectedSha256={entry.Sha256}).");
-            }
-
-            File.Move(partPath, targetPath, overwrite: true);
+            var actualLength = new FileInfo(item.LocalPath).Length;
             completedBytesBeforeCurrent += actualLength;
 
             progress?.Report(new ModelDownloadProgress(
@@ -225,6 +274,140 @@ public sealed class ModelDownloadService
                 completedBytesBeforeCurrent,
                 Math.Max(totalBytes, completedBytesBeforeCurrent)));
         }
+
+        return lastSuccessfulMirror;
+    }
+
+    private static List<string> BuildCandidateMirrors(
+        ModelManifest manifest,
+        ModelFileEntry entry,
+        string primaryMirrorId,
+        bool allowFallback)
+    {
+        if (!allowFallback)
+        {
+            return [primaryMirrorId];
+        }
+
+        var list = new List<string>();
+        void AddIfConfigured(string id)
+        {
+            if (entry.MirrorUrls.ContainsKey(id) &&
+                !list.Contains(id, StringComparer.OrdinalIgnoreCase))
+            {
+                list.Add(id);
+            }
+        }
+
+        AddIfConfigured(primaryMirrorId);
+
+        foreach (var mirror in manifest.Mirrors.OrderByDescending(m => m.IsDefault))
+        {
+            AddIfConfigured(mirror.Id);
+        }
+
+        foreach (var key in entry.MirrorUrls.Keys)
+        {
+            AddIfConfigured(key);
+        }
+
+        if (list.Count == 0)
+        {
+            list.Add(primaryMirrorId);
+        }
+
+        return list;
+    }
+
+    private async Task DownloadSingleFileAsync(
+        ModelManifest manifest,
+        ModelFileEntry entry,
+        string targetPath,
+        string mirrorId,
+        int fileIndex,
+        int totalFiles,
+        long completedBytesBeforeCurrent,
+        long totalBytes,
+        IProgress<ModelDownloadProgress>? progress,
+        CancellationToken ct)
+    {
+        var url = manifest.GetUrl(entry, mirrorId);
+        var targetDir = Path.GetDirectoryName(targetPath);
+        if (!string.IsNullOrWhiteSpace(targetDir))
+        {
+            Directory.CreateDirectory(targetDir);
+        }
+
+        var partPath = targetPath + ".part";
+        var existingPartBytes = File.Exists(partPath) ? new FileInfo(partPath).Length : 0L;
+
+        if (entry.ExpectedBytes > 0 && existingPartBytes > entry.ExpectedBytes)
+        {
+            File.Delete(partPath);
+            existingPartBytes = 0L;
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        if (existingPartBytes > 0)
+        {
+            request.Headers.Range = new RangeHeaderValue(existingPartBytes, null);
+        }
+
+        using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct)
+            .ConfigureAwait(false);
+
+        if (response.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable)
+        {
+            if (File.Exists(partPath))
+            {
+                File.Delete(partPath);
+            }
+
+            await DownloadFullAsync(url, partPath, entry, fileIndex, totalFiles, completedBytesBeforeCurrent, totalBytes, progress, ct)
+                .ConfigureAwait(false);
+        }
+        else
+        {
+            response.EnsureSuccessStatusCode();
+            var appendMode = existingPartBytes > 0 && response.StatusCode == HttpStatusCode.PartialContent;
+            if (!appendMode && existingPartBytes > 0)
+            {
+                existingPartBytes = 0;
+            }
+
+            var contentLength = response.Content.Headers.ContentLength;
+            var fileTotalBytes = entry.ExpectedBytes > 0
+                ? entry.ExpectedBytes
+                : (appendMode && contentLength.HasValue ? existingPartBytes + contentLength.Value : contentLength ?? 0);
+
+            await WriteStreamToPartAsync(
+                response,
+                partPath,
+                appendMode,
+                existingPartBytes,
+                fileTotalBytes,
+                entry.Id,
+                fileIndex,
+                totalFiles,
+                completedBytesBeforeCurrent,
+                totalBytes,
+                progress,
+                ct).ConfigureAwait(false);
+        }
+
+        var actualSha = await ComputeSha256Async(partPath, ct).ConfigureAwait(false);
+        var actualLength = new FileInfo(partPath).Length;
+
+        if ((entry.ExpectedBytes > 0 && actualLength != entry.ExpectedBytes) ||
+            (!string.IsNullOrWhiteSpace(entry.Sha256) &&
+             !string.Equals(actualSha, entry.Sha256, StringComparison.OrdinalIgnoreCase)))
+        {
+            TryDeleteFile(partPath);
+            throw new ModelVerificationException(
+                $"Model '{entry.Id}' failed integrity verification from '{mirrorId}' (size={actualLength}, expectedSize={entry.ExpectedBytes}, sha256={actualSha}, expectedSha256={entry.Sha256}).");
+        }
+
+        File.Move(partPath, targetPath, overwrite: true);
     }
 
     public async Task<TimeSpan?> ProbeMirrorLatencyAsync(
@@ -239,8 +422,15 @@ public sealed class ModelDownloadService
         }
 
         var probeEntry = manifest.Files
+            .Where(f => f.MirrorUrls.ContainsKey(mirrorId) &&
+                        f.RelativePath.EndsWith(".onnx", StringComparison.OrdinalIgnoreCase))
             .OrderBy(f => f.ExpectedBytes > 0 ? f.ExpectedBytes : long.MaxValue)
-            .First();
+            .FirstOrDefault()
+            ?? manifest.Files
+                .Where(f => f.MirrorUrls.ContainsKey(mirrorId))
+                .OrderBy(f => f.ExpectedBytes > 0 ? f.ExpectedBytes : long.MaxValue)
+                .FirstOrDefault()
+            ?? manifest.Files[0];
 
         var url = manifest.GetUrl(probeEntry, mirrorId);
         var sw = Stopwatch.StartNew();

@@ -171,7 +171,7 @@
                             Visibility="{Binding IsDownloading, Converter={StaticResource BoolToVis}}"
                             Margin="0,0,10,0" />
                     <Button x:Name="StartButton"
-                            Content="一键下载并配置"
+                            Content="自动选线并下载"
                             Style="{StaticResource PrimaryButton}"
                             IsEnabled="{Binding IsDownloading, Converter={StaticResource InverseBool}}"
                             Click="DownloadAndStart_Click" />

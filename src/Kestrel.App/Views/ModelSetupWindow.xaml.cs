@@ -6,6 +6,8 @@ namespace Kestrel.App.Views;
 
 public partial class ModelSetupWindow : Window
 {
+    private bool _autoStarted;
+
     public ModelSetupViewModel ViewModel { get; }
 
     public ModelSetupWindow(ModelSetupViewModel viewModel)
@@ -13,6 +15,23 @@ public partial class ModelSetupWindow : Window
         InitializeComponent();
         ViewModel = viewModel;
         DataContext = viewModel;
+        Loaded += OnWindowLoaded;
+    }
+
+    private async void OnWindowLoaded(object sender, RoutedEventArgs e)
+    {
+        if (_autoStarted)
+        {
+            return;
+        }
+
+        _autoStarted = true;
+        await ViewModel.AutoSelectAndDownloadAsync();
+        if (ViewModel.IsReady)
+        {
+            DialogResult = true;
+            Close();
+        }
     }
 
     private async void DownloadAndStart_Click(object sender, RoutedEventArgs e)
@@ -24,7 +43,7 @@ public partial class ModelSetupWindow : Window
             return;
         }
 
-        await ViewModel.DownloadAsync();
+        await ViewModel.AutoSelectAndDownloadAsync();
         if (ViewModel.IsReady)
         {
             DialogResult = true;

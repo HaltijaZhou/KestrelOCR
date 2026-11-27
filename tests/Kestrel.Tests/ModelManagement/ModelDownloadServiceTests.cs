@@ -189,6 +189,65 @@ public class ModelDownloadServiceTests
         }
     }
 
+    [Fact]
+    public async Task DownloadMissingWithFallbackAsync_FallsBackToWorkingMirror_WhenFirstMirrorFails()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), "KestrelModelFallback_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+
+        try
+        {
+            var validPayload = Encoding.UTF8.GetBytes("valid-onnx-from-modelscope");
+            var manifest = new ModelManifest
+            {
+                Mirrors =
+                [
+                    new ModelMirrorInfo { Id = "modelscope", DisplayName = "ModelScope", IsDefault = true },
+                    new ModelMirrorInfo { Id = "hf-mirror", DisplayName = "HF-Mirror", IsDefault = false }
+                ],
+                Files =
+                [
+                    new ModelFileEntry
+                    {
+                        Id = "det",
+                        Role = "det",
+                        RelativePath = "ocr/det.onnx",
+                        ExpectedBytes = validPayload.Length,
+                        Sha256 = Sha256Hex(validPayload),
+                        MirrorUrls = new()
+                        {
+                            ["hf-mirror"] = "https://broken.local/det.onnx",
+                            ["modelscope"] = "https://working.local/det.onnx"
+                        }
+                    }
+                ]
+            };
+
+            var handler = new StubHttpMessageHandler(req =>
+            {
+                if (req.RequestUri!.Host == "broken.local")
+                {
+                    return new HttpResponseMessage(HttpStatusCode.NotFound);
+                }
+
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new ByteArrayContent(validPayload)
+                };
+            });
+
+            var service = new ModelDownloadService(new HttpClient(handler));
+            var usedMirror = await service.DownloadMissingWithFallbackAsync(manifest, tempDir, "hf-mirror");
+
+            Assert.Equal("modelscope", usedMirror);
+            Assert.True(service.CheckLocalModels(manifest, tempDir).AllValid);
+        }
+        finally
+        {
+            Directory.Delete(tempDir, recursive: true);
+        }
+    }
+
     private sealed class StubHttpMessageHandler(Func<HttpRequestMessage, HttpResponseMessage> responder)
         : HttpMessageHandler
     {

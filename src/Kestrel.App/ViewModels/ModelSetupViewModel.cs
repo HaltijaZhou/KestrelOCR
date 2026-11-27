@@ -22,7 +22,7 @@ public partial class ModelSetupViewModel : ObservableObject
     private string _modelDirectory;
 
     [ObservableProperty]
-    private string _statusMessage = "检测到本地尚未就绪识别模型，需要下载轻量离线模型包。";
+    private string _statusMessage = "正在准备离线识别模型，完成后即可永久本地离线使用。";
 
     [ObservableProperty]
     private string? _errorMessage;
@@ -31,7 +31,7 @@ public partial class ModelSetupViewModel : ObservableObject
     private double _progressPercent;
 
     [ObservableProperty]
-    private string _progressDetail = "准备就绪";
+    private string _progressDetail = "正在自动选择最佳国内下载线路...";
 
     [ObservableProperty]
     private bool _isDownloading;
@@ -73,7 +73,7 @@ public partial class ModelSetupViewModel : ObservableObject
 
         if (report.AllValid)
         {
-            StatusMessage = "所有模型文件已校验通过，可以立即启动识别工作台。";
+            StatusMessage = "所有模型文件已校验通过，正在进入识别工作台...";
             ProgressPercent = 100;
             ProgressDetail = "校验通过";
             TotalSizeText = "0 MB（已就绪）";
@@ -83,9 +83,58 @@ public partial class ModelSetupViewModel : ObservableObject
         {
             var missingMb = report.TotalMissingBytes / (1024.0 * 1024.0);
             TotalSizeText = $"约 {missingMb:0.0} MB（共 {report.MissingOrCorrupt.Count} 个文件）";
-            StatusMessage = $"首次使用需下载轻量离线识别模型（{TotalSizeText}），下载完成后全程本地离线运行。";
+            StatusMessage = $"首次使用正在自动下载轻量离线模型（{TotalSizeText}），全程无需人工配置代理。";
             ProgressPercent = 0;
             ProgressDetail = "等待开始下载";
+        }
+    }
+
+    [RelayCommand]
+    public async Task AutoSelectAndDownloadAsync()
+    {
+        if (IsDownloading)
+        {
+            return;
+        }
+
+        RefreshStatus();
+        if (IsReady)
+        {
+            return;
+        }
+
+        ErrorMessage = null;
+        IsDownloading = true;
+        _downloadCts?.Dispose();
+        _downloadCts = new CancellationTokenSource();
+
+        try
+        {
+            ProgressDetail = "正在自动探测国内可用线路（无需代理）...";
+            var bestMirrorId = await _downloadService.SelectFastestMirrorAsync(
+                _manifest,
+                SelectedMirrorId,
+                _downloadCts.Token);
+
+            SelectedMirrorId = bestMirrorId;
+            var mirrorName = Mirrors.FirstOrDefault(m => m.Id == bestMirrorId)?.DisplayName ?? bestMirrorId;
+            ProgressDetail = $"已自动选定线路：{mirrorName}，开始下载...";
+
+            await ExecuteDownloadWithFallbackAsync(bestMirrorId, _downloadCts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            ErrorMessage = "已暂停下载（已下载部分已保留，可随时点击重试继续）。";
+            ProgressDetail = "已取消";
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"所有自动线路均下载失败，请检查本机网络连接，或手动选择本地模型文件夹。\n详情：{ex.Message}";
+            ProgressDetail = "下载失败";
+        }
+        finally
+        {
+            IsDownloading = false;
         }
     }
 
@@ -104,50 +153,56 @@ public partial class ModelSetupViewModel : ObservableObject
 
         try
         {
-            var progress = new Progress<ModelDownloadProgress>(p =>
-            {
-                if (p.OverallTotalBytes > 0)
-                {
-                    ProgressPercent = Math.Clamp((double)p.OverallBytesDownloaded / p.OverallTotalBytes * 100.0, 0, 100);
-                }
-
-                var downloadedMb = p.OverallBytesDownloaded / (1024.0 * 1024.0);
-                var totalMb = Math.Max(1, p.OverallTotalBytes) / (1024.0 * 1024.0);
-                ProgressDetail = $"正在下载 {p.CurrentFileId}（{p.CompletedFiles + 1}/{p.TotalFiles}） · {downloadedMb:0.1} / {totalMb:0.1} MB";
-            });
-
-            await _downloadService.DownloadMissingAsync(
-                _manifest,
-                ModelDirectory,
-                SelectedMirrorId,
-                progress,
-                _downloadCts.Token);
-
-            _settings.ModelDirectory = ModelDirectory;
-            _settings.SelectedMirrorId = SelectedMirrorId;
-            _settingsStore.Save(_settings);
-
-            RefreshStatus();
+            await ExecuteDownloadWithFallbackAsync(SelectedMirrorId, _downloadCts.Token);
         }
         catch (OperationCanceledException)
         {
-            ErrorMessage = "已取消下载（已下载的断点分片已保留，下次可继续）。";
+            ErrorMessage = "已暂停下载（已下载的断点分片已保留，下次可继续）。";
             ProgressDetail = "已取消";
         }
         catch (ModelVerificationException ex)
         {
-            ErrorMessage = $"模型完整性校验失败，请尝试切换镜像源后重试。\n详情：{ex.Message}";
+            ErrorMessage = $"模型完整性校验失败，请检查网络或尝试切换线路重试。\n详情：{ex.Message}";
             ProgressDetail = "校验失败";
         }
         catch (Exception ex)
         {
-            ErrorMessage = $"下载模型失败，请检查网络或切换镜像源重试。\n详情：{ex.Message}";
+            ErrorMessage = $"下载模型失败，请检查网络或重试。\n详情：{ex.Message}";
             ProgressDetail = "下载出错";
         }
         finally
         {
             IsDownloading = false;
         }
+    }
+
+    private async Task ExecuteDownloadWithFallbackAsync(string primaryMirrorId, CancellationToken ct)
+    {
+        var progress = new Progress<ModelDownloadProgress>(p =>
+        {
+            if (p.OverallTotalBytes > 0)
+            {
+                ProgressPercent = Math.Clamp((double)p.OverallBytesDownloaded / p.OverallTotalBytes * 100.0, 0, 100);
+            }
+
+            var downloadedMb = p.OverallBytesDownloaded / (1024.0 * 1024.0);
+            var totalMb = Math.Max(1, p.OverallTotalBytes) / (1024.0 * 1024.0);
+            ProgressDetail = $"正在下载 {p.CurrentFileId}（{p.CompletedFiles + 1}/{p.TotalFiles}） · {downloadedMb:0.1} / {totalMb:0.1} MB";
+        });
+
+        var effectiveMirror = await _downloadService.DownloadMissingWithFallbackAsync(
+            _manifest,
+            ModelDirectory,
+            primaryMirrorId,
+            progress,
+            ct);
+
+        SelectedMirrorId = effectiveMirror;
+        _settings.ModelDirectory = ModelDirectory;
+        _settings.SelectedMirrorId = effectiveMirror;
+        _settingsStore.Save(_settings);
+
+        RefreshStatus();
     }
 
     [RelayCommand]
