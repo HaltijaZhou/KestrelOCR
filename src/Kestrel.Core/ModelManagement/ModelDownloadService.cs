@@ -58,10 +58,18 @@ public sealed class ModelDownloadService
 
     public ModelDownloadService(HttpClient? httpClient = null)
     {
-        _httpClient = httpClient ?? new HttpClient
+        if (httpClient is not null)
         {
-            Timeout = TimeSpan.FromMinutes(10)
-        };
+            _httpClient = httpClient;
+        }
+        else
+        {
+            _httpClient = new HttpClient
+            {
+                Timeout = TimeSpan.FromMinutes(10)
+            };
+            _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) KestrelOCR/0.1");
+        }
     }
 
     public ModelIntegrityReport CheckLocalModels(ModelManifest manifest, string modelDir)

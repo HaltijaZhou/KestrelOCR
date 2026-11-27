@@ -8,17 +8,19 @@
         </Grid.RowDefinitions>
 
         <Border Grid.Row="0"
-                Background="{StaticResource Brush.PanelBg}"
+                Background="{StaticResource Brush.PanelAltBg}"
                 BorderBrush="{StaticResource Brush.PanelBorder}"
                 BorderThickness="0,0,0,1"
-                Padding="12,10">
+                Padding="12,8">
             <DockPanel>
                 <Button DockPanel.Dock="Right"
                         Content="复制整表 (TSV)"
                         Style="{StaticResource SecondaryButton}"
                         Click="CopyTsv_Click" />
                 <TextBlock x:Name="GridSummaryText"
-                           Text="通用表格编辑区"
+                           Text="TABLE GRID // 通用表格编辑区"
+                           FontFamily="{StaticResource Font.Mono}"
+                           FontSize="12"
                            FontWeight="SemiBold"
                            VerticalAlignment="Center" />
             </DockPanel>
@@ -37,7 +39,7 @@
                       HorizontalScrollBarVisibility="Auto"
                       VerticalScrollBarVisibility="Auto"
                       Padding="12">
-            <Grid x:Name="DynamicTableGrid" Background="White" />
+            <Grid x:Name="DynamicTableGrid" Background="{StaticResource Brush.InputBg}" />
         </ScrollViewer>
     </Grid>
 </UserControl>

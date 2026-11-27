@@ -41,8 +41,8 @@
       "sha256": "e47acedf663230f8863ff1ab0e64dd2d82b838fceb5957146dab185a89d6215c",
       "mirrorUrls": {
         "modelscope": "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/master/onnx/PP-OCRv4/cls/ch_ppocr_mobile_v2.0_cls_mobile.onnx",
-        "hf-mirror": "https://hf-mirror.com/SWHL/RapidOCR/resolve/main/PP-OCRv4/ch_ppocr_mobile_v2.0_cls_infer.onnx",
-        "github": "https://huggingface.co/SWHL/RapidOCR/resolve/main/PP-OCRv4/ch_ppocr_mobile_v2.0_cls_infer.onnx"
+        "hf-mirror": "https://hf-mirror.com/SWHL/RapidOCR/resolve/main/PP-OCRv1/ch_ppocr_mobile_v2.0_cls_infer.onnx",
+        "github": "https://huggingface.co/SWHL/RapidOCR/resolve/main/PP-OCRv1/ch_ppocr_mobile_v2.0_cls_infer.onnx"
       }
     },
     {
@@ -77,8 +77,8 @@
       "sha256": "d57a942af6a2f57d6a4a0372573c696a2379bf5857c45e2ac69993f3b334514b",
       "mirrorUrls": {
         "modelscope": "https://www.modelscope.cn/models/RapidAI/RapidTable/resolve/master/slanet-plus.onnx",
-        "hf-mirror": "https://hf-mirror.com/RapidAI/RapidTable/resolve/main/slanet-plus.onnx",
-        "github": "https://huggingface.co/RapidAI/RapidTable/resolve/main/slanet-plus.onnx"
+        "hf-mirror": "https://www.modelscope.cn/api/v1/models/RapidAI/RapidTable/repo?Revision=master&FilePath=slanet-plus.onnx",
+        "github": "https://www.modelscope.cn/models/RapidAI/RapidTable/resolve/master/slanet-plus.onnx"
       }
     },
     {

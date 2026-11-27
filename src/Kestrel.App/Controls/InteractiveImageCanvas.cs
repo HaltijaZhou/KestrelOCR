@@ -11,13 +11,13 @@ namespace Kestrel.App.Controls;
 
 public sealed class InteractiveImageCanvas : FrameworkElement
 {
-    private static readonly Brush BackgroundBrush = new SolidColorBrush(Color.FromRgb(0xE2, 0xE8, 0xF0));
-    private static readonly Pen OcrBoxPen = new(new SolidColorBrush(Color.FromArgb(160, 27, 95, 217)), 1.2);
-    private static readonly Brush OcrBoxFill = new SolidColorBrush(Color.FromArgb(22, 27, 95, 217));
-    private static readonly Pen TableCellPen = new(new SolidColorBrush(Color.FromArgb(180, 14, 116, 144)), 1.2);
-    private static readonly Pen TableLowConfPen = new(new SolidColorBrush(Color.FromArgb(220, 217, 119, 6)), 2.0);
-    private static readonly Pen SelectionPen = new(new SolidColorBrush(Color.FromRgb(0x1B, 0x5F, 0xD9)), 2.0) { DashStyle = DashStyles.Dash };
-    private static readonly Brush SelectionFill = new SolidColorBrush(Color.FromArgb(36, 27, 95, 217));
+    private static readonly Brush BackgroundBrush = new SolidColorBrush(Color.FromRgb(0x13, 0x15, 0x1A));
+    private static readonly Pen OcrBoxPen = new(new SolidColorBrush(Color.FromArgb(180, 47, 116, 218)), 1.2);
+    private static readonly Brush OcrBoxFill = new SolidColorBrush(Color.FromArgb(24, 47, 116, 218));
+    private static readonly Pen TableCellPen = new(new SolidColorBrush(Color.FromArgb(190, 20, 184, 166)), 1.2);
+    private static readonly Pen TableLowConfPen = new(new SolidColorBrush(Color.FromArgb(230, 229, 148, 0)), 2.0);
+    private static readonly Pen SelectionPen = new(new SolidColorBrush(Color.FromRgb(0x3E, 0x84, 0xEA)), 2.0) { DashStyle = DashStyles.Dash };
+    private static readonly Brush SelectionFill = new SolidColorBrush(Color.FromArgb(40, 47, 116, 218));
     private static readonly Color[] RegionPalette =
     [
         Color.FromRgb(0x1B, 0x5F, 0xD9),

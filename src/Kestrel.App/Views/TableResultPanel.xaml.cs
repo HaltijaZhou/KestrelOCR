@@ -69,6 +69,8 @@ public partial class TableResultPanel : UserControl
         }
 
         var borderBrush = (Brush)FindResource("Brush.PanelBorder");
+        var cellBg = (Brush)FindResource("Brush.PanelBg");
+        var textBrush = (Brush)FindResource("Brush.TextPrimary");
         var amberBrush = (Brush)FindResource("Brush.StatusAmber");
         var amberBg = (Brush)FindResource("Brush.AlertAmberBg");
 
@@ -88,13 +90,15 @@ public partial class TableResultPanel : UserControl
             {
                 BorderBrush = isLowConf ? amberBrush : borderBrush,
                 BorderThickness = isLowConf ? new Thickness(2, 1, 1, 1) : new Thickness(0.75),
-                Background = isLowConf ? amberBg : Brushes.White,
+                Background = isLowConf ? amberBg : cellBg,
                 Padding = new Thickness(2)
             };
 
             var textBox = new TextBox
             {
                 Text = cell.Text,
+                Foreground = textBrush,
+                CaretBrush = textBrush,
                 BorderThickness = new Thickness(0),
                 Background = Brushes.Transparent,
                 AcceptsReturn = true,
