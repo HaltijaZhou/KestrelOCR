@@ -1,0 +1,5 @@
+<Project>
+  <!-- Suppress RapidOcrNet's automatic model copying so release/publish packages contain zero .onnx weights -->
+  <Target Name="CopyModelsBuild" />
+  <Target Name="CopyModelsPublish" />
+</Project>
