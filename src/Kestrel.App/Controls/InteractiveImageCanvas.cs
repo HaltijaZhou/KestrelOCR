@@ -11,18 +11,22 @@ namespace Kestrel.App.Controls;
 
 public sealed class InteractiveImageCanvas : FrameworkElement
 {
-    private static readonly Brush BackgroundBrush = new SolidColorBrush(Color.FromRgb(0x13, 0x15, 0x1A));
-    private static readonly Pen OcrBoxPen = new(new SolidColorBrush(Color.FromArgb(180, 47, 116, 218)), 1.2);
-    private static readonly Brush OcrBoxFill = new SolidColorBrush(Color.FromArgb(24, 47, 116, 218));
-    private static readonly Pen TableCellPen = new(new SolidColorBrush(Color.FromArgb(190, 20, 184, 166)), 1.2);
-    private static readonly Pen TableLowConfPen = new(new SolidColorBrush(Color.FromArgb(230, 229, 148, 0)), 2.0);
-    private static readonly Pen SelectionPen = new(new SolidColorBrush(Color.FromRgb(0x3E, 0x84, 0xEA)), 2.0) { DashStyle = DashStyles.Dash };
-    private static readonly Brush SelectionFill = new SolidColorBrush(Color.FromArgb(40, 47, 116, 218));
+    private static readonly Brush BackgroundBrush = new SolidColorBrush(Color.FromRgb(0xE4, 0xE8, 0xEF));
+    private static readonly Pen GridPen = new(new SolidColorBrush(Color.FromRgb(0xD8, 0xDF, 0xE9)), 1.0);
+    private static readonly Brush PaperShadowBrush = new SolidColorBrush(Color.FromArgb(26, 15, 23, 42));
+    private static readonly Pen PaperBorderPen = new(new SolidColorBrush(Color.FromRgb(0xB0, 0xBA, 0xC9)), 1.0);
+
+    private static readonly Pen OcrBoxPen = new(new SolidColorBrush(Color.FromArgb(195, 29, 78, 216)), 1.2);
+    private static readonly Brush OcrBoxFill = new SolidColorBrush(Color.FromArgb(20, 29, 78, 216));
+    private static readonly Pen TableCellPen = new(new SolidColorBrush(Color.FromArgb(200, 13, 148, 136)), 1.2);
+    private static readonly Pen TableLowConfPen = new(new SolidColorBrush(Color.FromArgb(240, 217, 119, 6)), 2.0);
+    private static readonly Pen SelectionPen = new(new SolidColorBrush(Color.FromRgb(0x1D, 0x4E, 0xD8)), 2.0) { DashStyle = DashStyles.Dash };
+    private static readonly Brush SelectionFill = new SolidColorBrush(Color.FromArgb(32, 29, 78, 216));
     private static readonly Color[] RegionPalette =
     [
-        Color.FromRgb(0x1B, 0x5F, 0xD9),
-        Color.FromRgb(0x0D, 0x94, 0x88),
-        Color.FromRgb(0x93, 0x33, 0xEA),
+        Color.FromRgb(0x1D, 0x4E, 0xD8),
+        Color.FromRgb(0x0F, 0x76, 0x6E),
+        Color.FromRgb(0x7C, 0x3A, 0xED),
         Color.FromRgb(0xC2, 0x41, 0x0C)
     ];
 
@@ -135,8 +139,8 @@ public sealed class InteractiveImageCanvas : FrameworkElement
             return;
         }
 
-        var scaleX = (ActualWidth - 32) / _bitmapSource.PixelWidth;
-        var scaleY = (ActualHeight - 32) / _bitmapSource.PixelHeight;
+        var scaleX = (ActualWidth - 40) / _bitmapSource.PixelWidth;
+        var scaleY = (ActualHeight - 40) / _bitmapSource.PixelHeight;
         _zoom = Math.Clamp(Math.Min(scaleX, scaleY), 0.1, 4.0);
         _panX = (ActualWidth - (_bitmapSource.PixelWidth * _zoom)) / 2.0;
         _panY = (ActualHeight - (_bitmapSource.PixelHeight * _zoom)) / 2.0;
@@ -181,28 +185,25 @@ public sealed class InteractiveImageCanvas : FrameworkElement
     {
         base.OnRender(dc);
         dc.DrawRectangle(BackgroundBrush, null, new Rect(0, 0, ActualWidth, ActualHeight));
+        DrawDraftingGrid(dc);
         _removeHitTargets.Clear();
+
+        var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
 
         if (_bitmapSource is null)
         {
-            var emptyText = new FormattedText(
-                "请从左侧选择或导入发票 / 表格图片或 PDF",
-                CultureInfo.CurrentUICulture,
-                FlowDirection.LeftToRight,
-                new Typeface("Microsoft YaHei UI"),
-                15,
-                new SolidColorBrush(Color.FromRgb(0x64, 0x74, 0x8B)),
-                VisualTreeHelper.GetDpi(this).PixelsPerDip);
-            dc.DrawText(emptyText, new Point(
-                Math.Max(16, (ActualWidth - emptyText.Width) / 2),
-                Math.Max(16, (ActualHeight - emptyText.Height) / 2)));
+            DrawEmptyViewport(dc, dpi);
             return;
         }
 
         dc.PushTransform(new TranslateTransform(_panX, _panY));
         dc.PushTransform(new ScaleTransform(_zoom, _zoom));
 
-        dc.DrawImage(_bitmapSource, new Rect(0, 0, _bitmapSource.PixelWidth, _bitmapSource.PixelHeight));
+        var docRect = new Rect(0, 0, _bitmapSource.PixelWidth, _bitmapSource.PixelHeight);
+        var shadowOffset = 4.0 / _zoom;
+        dc.DrawRectangle(PaperShadowBrush, null, new Rect(shadowOffset, shadowOffset, docRect.Width, docRect.Height));
+        dc.DrawImage(_bitmapSource, docRect);
+        dc.DrawRectangle(null, new Pen(PaperBorderPen.Brush, 1.0 / _zoom), docRect);
 
         // 1. OCR blocks
         foreach (var blk in OcrBlocks)
@@ -229,7 +230,6 @@ public sealed class InteractiveImageCanvas : FrameworkElement
         }
 
         // 3. Multi-invoice regions
-        var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         for (var i = 0; i < Regions.Count; i++)
         {
             var region = Regions[i];
@@ -246,7 +246,7 @@ public sealed class InteractiveImageCanvas : FrameworkElement
                 CultureInfo.CurrentUICulture,
                 FlowDirection.LeftToRight,
                 new Typeface(new FontFamily("Microsoft YaHei UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal),
-                Math.Max(11, 13 / _zoom),
+                Math.Max(11, 12.5 / _zoom),
                 Brushes.White,
                 dpi);
 
@@ -257,7 +257,7 @@ public sealed class InteractiveImageCanvas : FrameworkElement
             if (Regions.Count > 1 || region.IsManual)
             {
                 var closeSize = Math.Max(16, 18 / _zoom);
-                var closeImgRect = new Rect(pillRect.Right + (3 / _zoom), pillRect.Y, closeSize, pillRect.Height);
+                var closeImgRect = new Rect(pillRect.Right + (2 / _zoom), pillRect.Y, closeSize, pillRect.Height);
                 dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(0xDC, 0x26, 0x26)), null, closeImgRect);
                 var xFt = new FormattedText("×", CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
                     new Typeface("Microsoft YaHei UI"), Math.Max(11, 13 / _zoom), Brushes.White, dpi);
@@ -282,13 +282,103 @@ public sealed class InteractiveImageCanvas : FrameworkElement
         // 5. Highlight pulse flash
         if (_highlightBox is not null && !_highlightBox.IsEmpty && _highlightPulseRemaining > 0 && _highlightPulseRemaining % 2 == 0)
         {
-            var hlBrush = new SolidColorBrush(Color.FromArgb(80, 245, 158, 11));
+            var hlBrush = new SolidColorBrush(Color.FromArgb(72, 245, 158, 11));
             var hlPen = new Pen(new SolidColorBrush(Color.FromRgb(0xD9, 0x77, 0x06)), Math.Max(2.5, 3.5 / _zoom));
             dc.DrawRectangle(hlBrush, hlPen, new Rect(_highlightBox.X, _highlightBox.Y, _highlightBox.Width, _highlightBox.Height));
         }
 
         dc.Pop();
         dc.Pop();
+
+        DrawViewportHud(dc, dpi);
+    }
+
+    private void DrawDraftingGrid(DrawingContext dc)
+    {
+        const double step = 28.0;
+        for (var x = step; x < ActualWidth; x += step)
+        {
+            dc.DrawLine(GridPen, new Point(x, 0), new Point(x, ActualHeight));
+        }
+
+        for (var y = step; y < ActualHeight; y += step)
+        {
+            dc.DrawLine(GridPen, new Point(0, y), new Point(ActualWidth, y));
+        }
+    }
+
+    private void DrawEmptyViewport(DrawingContext dc, double dpi)
+    {
+        var boxW = Math.Min(420, Math.Max(240, ActualWidth - 80));
+        var boxH = 156.0;
+        var boxRect = new Rect(
+            Math.Max(16, (ActualWidth - boxW) / 2.0),
+            Math.Max(16, (ActualHeight - boxH) / 2.0),
+            boxW,
+            boxH);
+
+        var cardBg = new SolidColorBrush(Color.FromRgb(0xF8, 0xF9, 0xFB));
+        var cardPen = new Pen(new SolidColorBrush(Color.FromRgb(0xC6, 0xCD, 0xD8)), 1.0);
+        dc.DrawRectangle(cardBg, cardPen, boxRect);
+
+        var innerPen = new Pen(new SolidColorBrush(Color.FromRgb(0xD4, 0xD9, 0xE2)), 1.0) { DashStyle = DashStyles.Dash };
+        dc.DrawRectangle(null, innerPen, new Rect(boxRect.X + 8, boxRect.Y + 8, boxRect.Width - 16, boxRect.Height - 16));
+
+        var titleText = new FormattedText(
+            "原图检视视口",
+            CultureInfo.CurrentUICulture,
+            FlowDirection.LeftToRight,
+            new Typeface(new FontFamily("Microsoft YaHei UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal),
+            15,
+            new SolidColorBrush(Color.FromRgb(0x11, 0x18, 0x27)),
+            dpi);
+
+        var subText = new FormattedText(
+            "请从左侧队列选择或导入发票 / 表格图片、PDF 文档",
+            CultureInfo.CurrentUICulture,
+            FlowDirection.LeftToRight,
+            new Typeface("Microsoft YaHei UI"),
+            12.5,
+            new SolidColorBrush(Color.FromRgb(0x4B, 0x55, 0x63)),
+            dpi);
+
+        var hintText = new FormattedText(
+            "支持滚轮缩放 · 拖拽平移 · 框选局部区域重识",
+            CultureInfo.CurrentUICulture,
+            FlowDirection.LeftToRight,
+            new Typeface("Microsoft YaHei UI"),
+            11.5,
+            new SolidColorBrush(Color.FromRgb(0x6B, 0x72, 0x80)),
+            dpi);
+
+        dc.DrawText(titleText, new Point(boxRect.X + ((boxRect.Width - titleText.Width) / 2.0), boxRect.Y + 38));
+        dc.DrawText(subText, new Point(boxRect.X + ((boxRect.Width - subText.Width) / 2.0), boxRect.Y + 68));
+        dc.DrawText(hintText, new Point(boxRect.X + ((boxRect.Width - hintText.Width) / 2.0), boxRect.Y + 96));
+    }
+
+    private void DrawViewportHud(DrawingContext dc, double dpi)
+    {
+        if (ActualWidth < 180 || ActualHeight < 80 || _bitmapSource is null) return;
+
+        var modeHint = IsBoxSelectionMode ? "框选模式 · 拖拽绘制区域" : "滚轮缩放 · 拖拽平移";
+        var label = $"{modeHint}   |   {_bitmapSource.PixelWidth}×{_bitmapSource.PixelHeight}   |   {_zoom * 100:0}%";
+        var ft = new FormattedText(
+            label,
+            CultureInfo.CurrentUICulture,
+            FlowDirection.LeftToRight,
+            new Typeface("Cascadia Mono, Consolas, Microsoft YaHei UI"),
+            11.5,
+            new SolidColorBrush(Color.FromRgb(0x37, 0x41, 0x51)),
+            dpi);
+
+        var hudWidth = ft.Width + 18;
+        var hudHeight = ft.Height + 10;
+        var hudRect = new Rect(ActualWidth - hudWidth - 12, ActualHeight - hudHeight - 12, hudWidth, hudHeight);
+        dc.DrawRectangle(
+            new SolidColorBrush(Color.FromArgb(238, 248, 249, 251)),
+            new Pen(new SolidColorBrush(Color.FromRgb(0xC6, 0xCD, 0xD8)), 1.0),
+            hudRect);
+        dc.DrawText(ft, new Point(hudRect.X + 9, hudRect.Y + 5));
     }
 
     protected override void OnMouseWheel(MouseWheelEventArgs e)
@@ -412,5 +502,6 @@ public sealed class InteractiveImageCanvas : FrameworkElement
     private void OnSelectionModeChanged()
     {
         Cursor = IsBoxSelectionMode ? Cursors.Cross : Cursors.Arrow;
+        InvalidateVisual();
     }
 }

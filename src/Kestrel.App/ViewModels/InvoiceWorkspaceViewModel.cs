@@ -246,6 +246,52 @@ public partial class InvoiceWorkspaceViewModel : ObservableObject
         }
     }
 
+    public void RequestItemHighlight(InvoiceItem? item, string? fieldName = null)
+    {
+        if (item is null)
+        {
+            return;
+        }
+
+        BoundingBox? targetBounds = null;
+        if (!string.IsNullOrWhiteSpace(fieldName) &&
+            item.FieldBounds.TryGetValue(fieldName, out var fieldBounds) &&
+            !fieldBounds.IsEmpty)
+        {
+            targetBounds = fieldBounds;
+        }
+        else if (item.SourceBounds is not null && !item.SourceBounds.IsEmpty)
+        {
+            targetBounds = item.SourceBounds;
+        }
+
+        if (targetBounds is null)
+        {
+            return;
+        }
+
+        if (item.SourcePageId.HasValue && SelectedPage?.Id != item.SourcePageId.Value)
+        {
+            var targetPage = Pages.FirstOrDefault(p => p.Id == item.SourcePageId.Value);
+            if (targetPage is not null)
+            {
+                var currentRecord = SelectedRecord;
+                SelectedPage = targetPage;
+                if (currentRecord is not null)
+                {
+                    var idx = CurrentPageRecords.IndexOf(currentRecord);
+                    if (idx >= 0)
+                    {
+                        SelectedRecord = currentRecord;
+                        SelectedRecordIndexInPage = idx;
+                    }
+                }
+            }
+        }
+
+        TriggerHighlight(targetBounds);
+    }
+
     public bool JumpToNextAlert()
     {
         var alertRecords = Records

@@ -4,72 +4,87 @@
         xmlns:controls="clr-namespace:Kestrel.App.Controls"
         xmlns:views="clr-namespace:Kestrel.App.Views"
         xmlns:conv="clr-namespace:Kestrel.App.Converters"
-        Title="Kestrel OCR - 工业级离线发票与表格识别工作台"
+        Title="Kestrel OCR · 离线发票与表格识别工作台"
         Width="1440"
         Height="880"
-        MinWidth="1024"
+        MinWidth="1040"
         MinHeight="640"
         ResizeMode="CanResize"
         WindowStartupLocation="CenterScreen">
     <Window.Resources>
         <conv:BoolToVisibilityConverter x:Key="BoolToVis" />
+        <conv:BoolToVisibilityConverter x:Key="InverseBoolToVis" Invert="True" />
         <conv:InverseBoolConverter x:Key="InverseBool" />
+        <conv:ZeroToVisibilityConverter x:Key="ZeroToVis" />
 
         <DataTemplate x:Key="QueueItemTemplate">
-            <Border Padding="10,8"
-                    BorderBrush="{StaticResource Brush.PanelBorder}"
+            <Border Padding="11,9"
+                    BorderBrush="{StaticResource Brush.HairlineSubtle}"
                     BorderThickness="0,0,0,1">
                 <Grid>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="4" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
 
-                    <!-- Sharp Rectangular Status Bar Indicator -->
+                    <!-- Crisp File Type Tag -->
                     <Border Grid.Column="0"
-                            Margin="0,0,8,0">
-                        <Border.Background>
-                            <SolidColorBrush Color="{Binding StatusColorHex}" />
-                        </Border.Background>
-                    </Border>
-
-                    <!-- File Type Tag -->
-                    <Border Grid.Column="1"
-                            Background="{StaticResource Brush.InputBg}"
+                            Background="{StaticResource Brush.PanelAltBg}"
                             BorderBrush="{StaticResource Brush.PanelBorder}"
                             BorderThickness="1"
                             Padding="6,3"
                             VerticalAlignment="Center"
-                            Margin="0,0,8,0">
+                            Margin="0,0,9,0">
                         <TextBlock Text="{Binding FileTypeIconText}"
                                    Style="{StaticResource MonoNumberText}"
-                                   FontSize="11"
+                                   FontSize="10.5"
                                    FontWeight="Bold"
                                    Foreground="{StaticResource Brush.TextSecondary}" />
                     </Border>
 
-                    <!-- Name & Badges -->
-                    <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                    <!-- Name & Status -->
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
                         <TextBlock Text="{Binding DisplayName}"
                                    TextTrimming="CharacterEllipsis"
                                    ToolTip="{Binding FilePath}"
                                    FontWeight="SemiBold"
-                                   FontSize="13" />
-                        <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
+                                   FontSize="13"
+                                   Foreground="{StaticResource Brush.TextPrimary}" />
+                        <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                            <!-- Sharp 7x7 LED Status Block -->
+                            <Rectangle Width="7"
+                                       Height="7"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,6,0">
+                                <Rectangle.Fill>
+                                    <SolidColorBrush Color="{Binding StatusColorHex}" />
+                                </Rectangle.Fill>
+                            </Rectangle>
                             <TextBlock Text="{Binding StatusText}"
                                        FontSize="11.5"
-                                       Foreground="{StaticResource Brush.TextSecondary}" />
-                            <Border Background="#1B3252"
-                                    BorderBrush="{StaticResource Brush.AccentBlue}"
+                                       Foreground="{StaticResource Brush.TextSecondary}"
+                                       VerticalAlignment="Center" />
+                            <Border Background="{StaticResource Brush.PanelAltBg}"
+                                    BorderBrush="{StaticResource Brush.PanelBorder}"
                                     BorderThickness="1"
                                     Padding="5,1"
-                                    Margin="6,0,0,0"
+                                    Margin="7,0,0,0"
+                                    Visibility="{Binding HasExtractionSourceBadge, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="{Binding ExtractionSourceBadgeText}"
+                                           FontSize="10"
+                                           FontWeight="SemiBold"
+                                           Foreground="{StaticResource Brush.TextSecondary}" />
+                            </Border>
+                            <Border Background="{StaticResource Brush.AccentSoftBg}"
+                                    BorderBrush="{StaticResource Brush.AccentSoftBorder}"
+                                    BorderThickness="1"
+                                    Padding="5,1"
+                                    Margin="7,0,0,0"
                                     Visibility="{Binding HasRegionBadge, Converter={StaticResource BoolToVis}}">
                                 <TextBlock Text="{Binding RegionBadgeText}"
-                                           FontSize="11"
+                                           FontSize="10.5"
                                            FontWeight="SemiBold"
-                                           Foreground="#93C5FD" />
+                                           Foreground="{StaticResource Brush.AccentBlue}" />
                             </Border>
                         </StackPanel>
                     </StackPanel>
@@ -88,32 +103,131 @@
         <!-- Top Machined Command Rail -->
         <Border Grid.Row="0"
                 Background="{StaticResource Brush.ToolbarBg}"
-                BorderBrush="{StaticResource Brush.PanelBorder}"
+                BorderBrush="{StaticResource Brush.ToolbarBorder}"
                 BorderThickness="0,0,0,1"
                 Padding="12,8">
-            <DockPanel>
-                <!-- Left: Independent Dual-Mode Switcher -->
-                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
-                    <RadioButton Content="发票模式"
-                                 Style="{StaticResource ModeToggleButton}"
-                                 IsChecked="{Binding IsInvoiceMode}"
-                                 IsEnabled="{Binding IsProcessing, Converter={StaticResource InverseBool}}" />
-                    <RadioButton Content="表格模式"
-                                 Style="{StaticResource ModeToggleButton}"
-                                 IsChecked="{Binding IsTableMode}"
-                                 IsEnabled="{Binding IsProcessing, Converter={StaticResource InverseBool}}"
-                                 Margin="2,0,0,0" />
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Left: Recessed Segmented Dual-Mode Switcher -->
+                <Border Grid.Column="0"
+                        Background="{StaticResource Brush.ChassisBg}"
+                        BorderBrush="{StaticResource Brush.ToolbarBorder}"
+                        BorderThickness="1"
+                        Padding="2"
+                        VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton Style="{StaticResource ModeToggleButton}"
+                                     IsChecked="{Binding IsInvoiceMode}"
+                                     IsEnabled="{Binding IsProcessing, Converter={StaticResource InverseBool}}">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{StaticResource Icon.Document}"
+                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
+                                      StrokeThickness="1.4"
+                                      Width="14" Height="14"
+                                      Stretch="Uniform"
+                                      Margin="0,0,6,0"
+                                      VerticalAlignment="Center" />
+                                <TextBlock Text="发票模式" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton Style="{StaticResource ModeToggleButton}"
+                                     IsChecked="{Binding IsTableMode}"
+                                     IsEnabled="{Binding IsProcessing, Converter={StaticResource InverseBool}}"
+                                     Margin="2,0,0,0">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{StaticResource Icon.Table}"
+                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
+                                      StrokeThickness="1.4"
+                                      Width="14" Height="14"
+                                      Stretch="Uniform"
+                                      Margin="0,0,6,0"
+                                      VerticalAlignment="Center" />
+                                <TextBlock Text="表格模式" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </RadioButton>
+                    </StackPanel>
+                </Border>
+
+                <!-- Vertical Machined Divider -->
+                <Border Grid.Column="1"
+                        Width="1"
+                        Height="24"
+                        Background="{StaticResource Brush.ToolbarBorder}"
+                        Margin="14,0"
+                        VerticalAlignment="Center" />
+
+                <!-- Primary Workflow Controls -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource ToolbarButton}"
+                            IsEnabled="{Binding IsProcessing, Converter={StaticResource InverseBool}}"
+                            Click="ImportFiles_Click"
+                            Margin="0,0,8,0">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource Icon.Import}"
+                                  Stroke="{StaticResource Brush.TextPrimary}"
+                                  StrokeThickness="1.5"
+                                  Width="14" Height="14"
+                                  Stretch="Uniform"
+                                  Margin="0,0,7,0"
+                                  VerticalAlignment="Center" />
+                            <TextBlock Text="导入文件 / PDF" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button Style="{StaticResource PrimaryButton}"
+                            Visibility="{Binding IsProcessing, Converter={StaticResource InverseBoolToVis}}"
+                            Click="StartOrStop_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource Icon.Play}"
+                                  Width="13" Height="13"
+                                  Stretch="Uniform"
+                                  Fill="White"
+                                  Margin="0,0,7,0"
+                                  VerticalAlignment="Center" />
+                            <TextBlock Text="开始识别" Foreground="White" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button Style="{StaticResource DangerButton}"
+                            Visibility="{Binding IsProcessing, Converter={StaticResource BoolToVis}}"
+                            Click="StartOrStop_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource Icon.Stop}"
+                                  Width="12" Height="12"
+                                  Stretch="Uniform"
+                                  Fill="White"
+                                  Margin="0,0,7,0"
+                                  VerticalAlignment="Center" />
+                            <TextBlock Text="停止识别" Foreground="White" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
 
-                <!-- Right: Export Split Button & Settings -->
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Content="{Binding DefaultExportButtonText}"
-                            Style="{StaticResource ToolbarButton}"
-                            Click="ExportDefault_Click" />
-                    <Button Content="▼"
-                            Style="{StaticResource ToolbarButton}"
-                            Padding="8,7"
-                            Margin="1,0,10,0"
+                <!-- Right: Joined Export Split Button & Settings -->
+                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource ToolbarButton}"
+                            Click="ExportDefault_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource Icon.Export}"
+                                  Stroke="{StaticResource Brush.TextPrimary}"
+                                  StrokeThickness="1.5"
+                                  Width="14" Height="14"
+                                  Stretch="Uniform"
+                                  Margin="0,0,7,0"
+                                  VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding DefaultExportButtonText}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource ToolbarButton}"
+                            Padding="9,5"
+                            Margin="-1,0,10,0"
+                            ToolTip="更多导出选项"
                             Click="ExportMenu_Click">
                         <Button.ContextMenu>
                             <ContextMenu x:Name="ExportContextMenu" Opened="ExportContextMenu_Opened">
@@ -127,54 +241,49 @@
                                           IsChecked="{Binding TableWorkspace.MergeWorkbookOnExport}" />
                             </ContextMenu>
                         </Button.ContextMenu>
+                        <Path Data="{StaticResource Icon.ChevronDown}"
+                              Stroke="{StaticResource Brush.TextSecondary}"
+                              StrokeThickness="1.6"
+                              Width="10" Height="10"
+                              Stretch="Uniform"
+                              VerticalAlignment="Center" />
                     </Button>
-                    <Button Content="设置"
-                            Style="{StaticResource ToolbarButton}"
-                            Click="OpenSettings_Click" />
-                </StackPanel>
 
-                <!-- Center: Import & Execute -->
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <Button Content="+ 导入文件 / PDF"
-                            Style="{StaticResource ToolbarButton}"
-                            IsEnabled="{Binding IsProcessing, Converter={StaticResource InverseBool}}"
-                            Click="ImportFiles_Click"
-                            Margin="0,0,8,0" />
-                    <Button Content="{Binding RunButtonText}"
-                            Click="StartOrStop_Click">
-                        <Button.Style>
-                            <Style TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsProcessing}" Value="True">
-                                        <Setter Property="Background" Value="#B91C1C" />
-                                        <Setter Property="BorderBrush" Value="#EF4444" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Button.Style>
+                    <Button Style="{StaticResource ToolbarButton}"
+                            Click="OpenSettings_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource Icon.Settings}"
+                                  Stroke="{StaticResource Brush.TextPrimary}"
+                                  StrokeThickness="1.5"
+                                  Width="14" Height="14"
+                                  Stretch="Uniform"
+                                  Margin="0,0,6,0"
+                                  VerticalAlignment="Center" />
+                            <TextBlock Text="设置" VerticalAlignment="Center" />
+                        </StackPanel>
                     </Button>
                 </StackPanel>
-            </DockPanel>
+            </Grid>
         </Border>
 
-        <!-- Three-Pane Industrial Workbench -->
+        <!-- Three-Pane Precision Workbench -->
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="270" MinWidth="200" />
-                <ColumnDefinition Width="3" />
-                <ColumnDefinition Width="*" MinWidth="320" />
-                <ColumnDefinition Width="3" />
-                <ColumnDefinition Width="470" MinWidth="320" />
+                <ColumnDefinition Width="272" MinWidth="210" />
+                <ColumnDefinition Width="4" />
+                <ColumnDefinition Width="*" MinWidth="340" />
+                <ColumnDefinition Width="4" />
+                <ColumnDefinition Width="480" MinWidth="340" />
             </Grid.ColumnDefinitions>
 
-            <!-- Left Pane: File Queue -->
+            <!-- Left Pane: Document Queue -->
             <Border Grid.Column="0"
                     Background="{StaticResource Brush.PanelBg}"
                     BorderBrush="{StaticResource Brush.PanelBorder}"
                     BorderThickness="0,0,1,0">
                 <Grid AllowDrop="True" DragOver="Queue_DragOver" Drop="Queue_Drop">
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="38" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
 
@@ -182,44 +291,101 @@
                             Background="{StaticResource Brush.PanelAltBg}"
                             BorderBrush="{StaticResource Brush.PanelBorder}"
                             BorderThickness="0,0,0,1"
-                            Padding="10,8">
+                            Padding="11,0">
                         <DockPanel>
-                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                <Button Content="移除" Style="{StaticResource SecondaryButton}" Padding="8,3" FontSize="12" Click="RemoveSelectedPage_Click" Margin="0,0,4,0" />
-                                <Button Content="清空" Style="{StaticResource SecondaryButton}" Padding="8,3" FontSize="12" Click="ClearQueue_Click" />
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Content="移除" Style="{StaticResource SubToolbarButton}" Click="RemoveSelectedPage_Click" Margin="0,0,4,0" />
+                                <Button Content="清空" Style="{StaticResource SubToolbarButton}" Click="ClearQueue_Click" />
                             </StackPanel>
-                            <TextBlock Text="QUEUE // 待处理队列"
-                                       FontFamily="{StaticResource Font.Mono}"
-                                       FontSize="12"
-                                       FontWeight="SemiBold"
-                                       VerticalAlignment="Center" />
+                            <TextBlock Text="待处理队列"
+                                       Style="{StaticResource SectionLabelText}" />
                         </DockPanel>
                     </Border>
 
                     <Grid Grid.Row="1">
-                        <ListBox x:Name="InvoiceQueueList"
-                                 ItemsSource="{Binding InvoiceWorkspace.Pages}"
-                                 SelectedItem="{Binding InvoiceWorkspace.SelectedPage}"
-                                 ItemTemplate="{StaticResource QueueItemTemplate}"
-                                 HorizontalContentAlignment="Stretch"
-                                 Visibility="{Binding IsInvoiceMode, Converter={StaticResource BoolToVis}}" />
+                        <!-- Invoice Queue -->
+                        <Grid Visibility="{Binding IsInvoiceMode, Converter={StaticResource BoolToVis}}">
+                            <ListBox x:Name="InvoiceQueueList"
+                                     ItemsSource="{Binding InvoiceWorkspace.Pages}"
+                                     SelectedItem="{Binding InvoiceWorkspace.SelectedPage}"
+                                     ItemTemplate="{StaticResource QueueItemTemplate}"
+                                     HorizontalContentAlignment="Stretch" />
 
-                        <ListBox x:Name="TableQueueList"
-                                 ItemsSource="{Binding TableWorkspace.Pages}"
-                                 SelectedItem="{Binding TableWorkspace.SelectedPage}"
-                                 ItemTemplate="{StaticResource QueueItemTemplate}"
-                                 HorizontalContentAlignment="Stretch"
-                                 Visibility="{Binding IsTableMode, Converter={StaticResource BoolToVis}}" />
+                            <Border Margin="14"
+                                    Padding="16,24"
+                                    VerticalAlignment="Center"
+                                    Background="{StaticResource Brush.SurfaceElevated}"
+                                    BorderBrush="{StaticResource Brush.BorderStrong}"
+                                    BorderThickness="1"
+                                    Visibility="{Binding InvoiceWorkspace.Pages.Count, Converter={StaticResource ZeroToVis}}">
+                                <StackPanel HorizontalAlignment="Center">
+                                    <Path Data="{StaticResource Icon.Import}"
+                                          Stroke="{StaticResource Brush.TextMuted}"
+                                          StrokeThickness="1.4"
+                                          Width="24" Height="24"
+                                          Stretch="Uniform"
+                                          HorizontalAlignment="Center"
+                                          Margin="0,0,0,10" />
+                                    <TextBlock Text="拖放发票图片或 PDF 到此"
+                                               FontWeight="SemiBold"
+                                               FontSize="13"
+                                               HorizontalAlignment="Center" />
+                                    <TextBlock Text="支持多页 PDF、手机拍照及批量扫描件"
+                                               FontSize="11.5"
+                                               Foreground="{StaticResource Brush.TextMuted}"
+                                               TextWrapping="Wrap"
+                                               TextAlignment="Center"
+                                               Margin="0,5,0,0" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <!-- Table Queue -->
+                        <Grid Visibility="{Binding IsTableMode, Converter={StaticResource BoolToVis}}">
+                            <ListBox x:Name="TableQueueList"
+                                     ItemsSource="{Binding TableWorkspace.Pages}"
+                                     SelectedItem="{Binding TableWorkspace.SelectedPage}"
+                                     ItemTemplate="{StaticResource QueueItemTemplate}"
+                                     HorizontalContentAlignment="Stretch" />
+
+                            <Border Margin="14"
+                                    Padding="16,24"
+                                    VerticalAlignment="Center"
+                                    Background="{StaticResource Brush.SurfaceElevated}"
+                                    BorderBrush="{StaticResource Brush.BorderStrong}"
+                                    BorderThickness="1"
+                                    Visibility="{Binding TableWorkspace.Pages.Count, Converter={StaticResource ZeroToVis}}">
+                                <StackPanel HorizontalAlignment="Center">
+                                    <Path Data="{StaticResource Icon.Table}"
+                                          Stroke="{StaticResource Brush.TextMuted}"
+                                          StrokeThickness="1.4"
+                                          Width="24" Height="24"
+                                          Stretch="Uniform"
+                                          HorizontalAlignment="Center"
+                                          Margin="0,0,0,10" />
+                                    <TextBlock Text="拖放表格图片或 PDF 到此"
+                                               FontWeight="SemiBold"
+                                               FontSize="13"
+                                               HorizontalAlignment="Center" />
+                                    <TextBlock Text="自动还原行列与合并单元格结构"
+                                               FontSize="11.5"
+                                               Foreground="{StaticResource Brush.TextMuted}"
+                                               TextWrapping="Wrap"
+                                               TextAlignment="Center"
+                                               Margin="0,5,0,0" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
                     </Grid>
                 </Grid>
             </Border>
 
-            <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="{StaticResource Brush.ChassisBg}" />
+            <GridSplitter Grid.Column="1" />
 
-            <!-- Center Pane: Original Image Preview & Tools -->
+            <!-- Center Pane: Original Image Drafting Viewport & Tools -->
             <Grid Grid.Column="2">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" MinHeight="38" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
@@ -228,17 +394,76 @@
                         BorderBrush="{StaticResource Brush.PanelBorder}"
                         BorderThickness="0,0,0,1"
                         Padding="10,6">
-                    <WrapPanel Orientation="Horizontal">
-                        <Button Content="↺ 左转90°" Style="{StaticResource SecondaryButton}" Click="RotateLeft_Click" Margin="0,0,6,0" />
-                        <Button Content="↻ 右转90°" Style="{StaticResource SecondaryButton}" Click="RotateRight_Click" Margin="0,0,6,0" />
-                        <ToggleButton Content="+ 框选区域"
-                                      IsChecked="{Binding IsBoxSelectionMode}"
-                                      Margin="0,0,6,0" />
-                        <Button Content="重置视图" Style="{StaticResource SecondaryButton}" Click="ResetView_Click" Margin="0,0,6,0" />
-                        <Button Content="重新识别本页"
-                                Style="{StaticResource SecondaryButton}"
+                    <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Style="{StaticResource SubToolbarButton}" Click="RotateLeft_Click" Margin="0,0,5,0">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{StaticResource Icon.RotateLeft}"
+                                      Stroke="{StaticResource Brush.TextPrimary}"
+                                      StrokeThickness="1.5"
+                                      Width="13" Height="13"
+                                      Stretch="Uniform"
+                                      Margin="0,0,5,0"
+                                      VerticalAlignment="Center" />
+                                <TextBlock Text="左转 90°" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource SubToolbarButton}" Click="RotateRight_Click" Margin="0,0,5,0">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{StaticResource Icon.RotateRight}"
+                                      Stroke="{StaticResource Brush.TextPrimary}"
+                                      StrokeThickness="1.5"
+                                      Width="13" Height="13"
+                                      Stretch="Uniform"
+                                      Margin="0,0,5,0"
+                                      VerticalAlignment="Center" />
+                                <TextBlock Text="右转 90°" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+
+                        <Border Width="1" Height="18" Background="{StaticResource Brush.PanelBorder}" Margin="4,0,9,0" />
+
+                        <ToggleButton IsChecked="{Binding IsBoxSelectionMode}" Margin="0,0,5,0">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{StaticResource Icon.CropBox}"
+                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"
+                                      StrokeThickness="1.5"
+                                      Width="13" Height="13"
+                                      Stretch="Uniform"
+                                      Margin="0,0,5,0"
+                                      VerticalAlignment="Center" />
+                                <TextBlock Text="框选区域" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </ToggleButton>
+
+                        <Button Style="{StaticResource SubToolbarButton}" Click="ResetView_Click" Margin="0,0,5,0">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{StaticResource Icon.ResetView}"
+                                      Stroke="{StaticResource Brush.TextPrimary}"
+                                      StrokeThickness="1.5"
+                                      Width="12" Height="12"
+                                      Stretch="Uniform"
+                                      Margin="0,0,5,0"
+                                      VerticalAlignment="Center" />
+                                <TextBlock Text="重置视图" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+
+                        <Border Width="1" Height="18" Background="{StaticResource Brush.PanelBorder}" Margin="4,0,9,0" />
+
+                        <Button Style="{StaticResource SubToolbarButton}"
                                 IsEnabled="{Binding IsProcessing, Converter={StaticResource InverseBool}}"
-                                Click="ReprocessPage_Click" />
+                                Click="ReprocessPage_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{StaticResource Icon.Refresh}"
+                                      Stroke="{StaticResource Brush.TextPrimary}"
+                                      StrokeThickness="1.5"
+                                      Width="13" Height="13"
+                                      Stretch="Uniform"
+                                      Margin="0,0,5,0"
+                                      VerticalAlignment="Center" />
+                                <TextBlock Text="重新识别本页" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
                     </WrapPanel>
                 </Border>
 
@@ -247,9 +472,9 @@
                                                  IsBoxSelectionMode="{Binding IsBoxSelectionMode}" />
             </Grid>
 
-            <GridSplitter Grid.Column="3" HorizontalAlignment="Stretch" Background="{StaticResource Brush.ChassisBg}" />
+            <GridSplitter Grid.Column="3" />
 
-            <!-- Right Pane: Structured Editor -->
+            <!-- Right Pane: Structured Inspector & Editor -->
             <Border Grid.Column="4"
                     Background="{StaticResource Brush.PanelBg}"
                     BorderBrush="{StaticResource Brush.PanelBorder}"
@@ -263,16 +488,18 @@
             </Border>
         </Grid>
 
-        <!-- Bottom Telemetry Bar -->
+        <!-- Bottom Instrumentation Telemetry Bar -->
         <Border Grid.Row="2"
                 Background="{StaticResource Brush.ToolbarBg}"
-                BorderBrush="{StaticResource Brush.PanelBorder}"
+                BorderBrush="{StaticResource Brush.ToolbarBorder}"
                 BorderThickness="0,1,0,0"
-                Padding="12,6">
+                Padding="12,5">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="170" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="160" />
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
@@ -281,30 +508,32 @@
                            Text="{Binding EngineStatusText}"
                            Style="{StaticResource MonoNumberText}"
                            Foreground="{StaticResource Brush.TextSecondary}"
-                           FontSize="12"
-                           VerticalAlignment="Center"
-                           Margin="0,0,14,0" />
+                           FontSize="11.5"
+                           VerticalAlignment="Center" />
 
-                <ProgressBar Grid.Column="1"
+                <Border Grid.Column="1" Width="1" Height="14" Background="{StaticResource Brush.ToolbarBorder}" Margin="12,0" />
+
+                <ProgressBar Grid.Column="2"
                              Value="{Binding BatchProgressPercent}"
                              Minimum="0"
                              Maximum="100"
-                             Height="10"
-                             VerticalAlignment="Center"
-                             Margin="0,0,14,0" />
+                             Height="8"
+                             VerticalAlignment="Center" />
 
-                <TextBlock Grid.Column="2"
+                <Border Grid.Column="3" Width="1" Height="14" Background="{StaticResource Brush.ToolbarBorder}" Margin="12,0" />
+
+                <TextBlock Grid.Column="4"
                            Text="{Binding StatusMessage}"
-                           Foreground="{StaticResource Brush.TextOnDark}"
-                           FontSize="12.5"
+                           Foreground="{StaticResource Brush.TextPrimary}"
+                           FontSize="12"
                            TextTrimming="CharacterEllipsis"
                            VerticalAlignment="Center" />
 
-                <TextBlock Grid.Column="3"
+                <TextBlock Grid.Column="5"
                            Text="{Binding LastPageTimingText}"
                            Style="{StaticResource MonoNumberText}"
                            Foreground="{StaticResource Brush.TextSecondary}"
-                           FontSize="12"
+                           FontSize="11.5"
                            VerticalAlignment="Center"
                            Margin="12,0,0,0" />
             </Grid>

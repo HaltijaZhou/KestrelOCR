@@ -1,4 +1,5 @@
 using System.Windows;
+using Kestrel.App.Helpers;
 using Kestrel.App.ViewModels;
 using Microsoft.Win32;
 
@@ -13,6 +14,7 @@ public partial class ModelSetupWindow : Window
     public ModelSetupWindow(ModelSetupViewModel viewModel)
     {
         InitializeComponent();
+        WindowChromeHelper.ApplyLightIndustrialTitleBar(this);
         ViewModel = viewModel;
         DataContext = viewModel;
         Loaded += OnWindowLoaded;

@@ -126,6 +126,115 @@ public class RecognitionCoordinatorTests
         Assert.Equal(300.00m, result.ExtractedInvoices[0].TotalWithTax);
     }
 
+    [Fact]
+    public async Task RunInvoiceBatchAsync_FallsBackToOcr_WhenPdfHasNoTextLayer()
+    {
+        var ocrCalls = 0;
+        var ocrBlocks = new[]
+        {
+            MakeBlock("增值税普通发票", 320, 40, 220, 28),
+            MakeBlock("发票号码：12345678", 640, 70),
+            MakeBlock("开票日期：2026年11月20日", 640, 100),
+            MakeBlock("价税合计（小写） ¥106.00", 540, 360)
+        };
+
+        var coordinator = new RecognitionCoordinator(
+            new FakeOcrEngine(_ =>
+            {
+                ocrCalls++;
+                return ocrBlocks;
+            }),
+            new FakeTableEngine(),
+            _ => MakeDummyBitmap(),
+            (_, _, _) => []);
+
+        var pages = new List<DocumentPage> { new() { FilePath = "scanned.pdf", PageIndex = 0, PageCount = 1 } };
+        var records = new List<InvoiceRecord>();
+
+        await coordinator.RunInvoiceBatchAsync(pages, records, new AppSettings { AutoOrientEnabled = false });
+
+        Assert.Equal(1, ocrCalls);
+        Assert.Equal(TextExtractionSource.Ocr, pages[0].ExtractionSource);
+        Assert.Single(records);
+        Assert.Equal("12345678", records[0].InvoiceNumber);
+        Assert.Equal(106.00m, records[0].TotalWithTax);
+    }
+
+    [Fact]
+    public async Task RunInvoiceBatchAsync_UsesOcrAssist_WhenHybridPdfMissesTotalWithTax()
+    {
+        var ocrCalls = 0;
+        var pdfBlocks = new[]
+        {
+            MakeBlock("电子发票（增值税专用发票）", 320, 40, 280, 28),
+            MakeBlock("发票号码：00000000000000000007", 640, 70),
+            MakeBlock("开票日期：2026年11月25日", 640, 100)
+        };
+        var ocrBlocks = new[]
+        {
+            MakeBlock("发票号码：0000000000000000000X", 640, 70), // overlapping typo should be ignored in favor of PDF text
+            MakeBlock("价税合计（小写） ¥500.00", 540, 360) // image-only amount should be merged in
+        };
+
+        var coordinator = new RecognitionCoordinator(
+            new FakeOcrEngine(_ =>
+            {
+                ocrCalls++;
+                return ocrBlocks;
+            }),
+            new FakeTableEngine(),
+            _ => MakeDummyBitmap(),
+            (_, _, _) => pdfBlocks);
+
+        var pages = new List<DocumentPage> { new() { FilePath = "hybrid.pdf", PageIndex = 0, PageCount = 1 } };
+        var records = new List<InvoiceRecord>();
+
+        await coordinator.RunInvoiceBatchAsync(pages, records, new AppSettings { AutoOrientEnabled = false });
+
+        Assert.Equal(1, ocrCalls);
+        Assert.Equal(TextExtractionSource.PdfTextWithOcrAssist, pages[0].ExtractionSource);
+        Assert.Single(records);
+        Assert.Equal("00000000000000000007", records[0].InvoiceNumber);
+        Assert.Equal(500.00m, records[0].TotalWithTax);
+    }
+
+    [Fact]
+    public async Task RunTableBatchAsync_UsesPdfTextLayerDirectlyWithoutCallingOcr()
+    {
+        var ocrCalls = 0;
+        IReadOnlyList<OcrTextBlock>? capturedBlocks = null;
+
+        var pdfBlocks = new[]
+        {
+            MakeBlock("产品名称", 40, 40),
+            MakeBlock("数量", 260, 40),
+            MakeBlock("单价", 420, 40),
+            MakeBlock("金额", 580, 40),
+            MakeBlock("电机外壳", 40, 100),
+            MakeBlock("100", 260, 100),
+            MakeBlock("12.50", 420, 100),
+            MakeBlock("1250.00", 580, 100)
+        };
+
+        var coordinator = new RecognitionCoordinator(
+            new FakeOcrEngine(_ =>
+            {
+                ocrCalls++;
+                return [];
+            }),
+            new CapturingTableEngine(blocks => capturedBlocks = blocks),
+            _ => MakeDummyBitmap(),
+            (_, _, _) => pdfBlocks);
+
+        var pages = new List<DocumentPage> { new() { FilePath = "report.pdf", PageIndex = 0, PageCount = 1 } };
+        await coordinator.RunTableBatchAsync(pages, new AppSettings { AutoOrientEnabled = false });
+
+        Assert.Equal(0, ocrCalls);
+        Assert.Equal(TextExtractionSource.PdfTextLayer, pages[0].ExtractionSource);
+        Assert.NotNull(capturedBlocks);
+        Assert.Equal(pdfBlocks.Length, capturedBlocks!.Count);
+    }
+
     private sealed class FakeOcrEngine(Func<SKBitmap, IReadOnlyList<OcrTextBlock>> handler) : IOcrEngine
     {
         public IReadOnlyList<OcrTextBlock> Recognize(SKBitmap image) => handler(image);
@@ -143,6 +252,17 @@ public class RecognitionCoordinatorTests
     {
         public TableGrid RecognizeTable(SKBitmap image, IReadOnlyList<OcrTextBlock> ocrBlocks) =>
             new() { TotalRows = 1, TotalCols = 1, Cells = [new TableCell { RowIndex = 0, ColIndex = 0, Text = "OK" }] };
+
+        public void Dispose() { }
+    }
+
+    private sealed class CapturingTableEngine(Action<IReadOnlyList<OcrTextBlock>> onRecognize) : ITableEngine
+    {
+        public TableGrid RecognizeTable(SKBitmap image, IReadOnlyList<OcrTextBlock> ocrBlocks)
+        {
+            onRecognize(ocrBlocks);
+            return new() { TotalRows = 1, TotalCols = 1, Cells = [new TableCell { RowIndex = 0, ColIndex = 0, Text = "OK" }] };
+        }
 
         public void Dispose() { }
     }

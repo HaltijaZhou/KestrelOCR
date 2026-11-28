@@ -24,15 +24,37 @@ public sealed class RecognitionCoordinator
     private readonly IOcrEngine _ocrEngine;
     private readonly ITableEngine _tableEngine;
     private readonly Func<DocumentPage, SKBitmap> _bitmapLoader;
+    private readonly Func<DocumentPage, int, int, IReadOnlyList<OcrTextBlock>> _pdfTextExtractor;
 
     public RecognitionCoordinator(
         IOcrEngine ocrEngine,
         ITableEngine tableEngine,
-        Func<DocumentPage, SKBitmap>? bitmapLoader = null)
+        Func<DocumentPage, SKBitmap>? bitmapLoader = null,
+        Func<DocumentPage, int, int, IReadOnlyList<OcrTextBlock>>? pdfTextExtractor = null)
     {
         _ocrEngine = ocrEngine ?? throw new ArgumentNullException(nameof(ocrEngine));
         _tableEngine = tableEngine ?? throw new ArgumentNullException(nameof(tableEngine));
         _bitmapLoader = bitmapLoader ?? DefaultLoadPageBitmap;
+        _pdfTextExtractor = pdfTextExtractor ?? DefaultExtractPdfTextBlocks;
+    }
+
+    public static IReadOnlyList<OcrTextBlock> DefaultExtractPdfTextBlocks(DocumentPage page, int imageWidth, int imageHeight)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+
+        if (!IsPdfPage(page) || !File.Exists(page.FilePath))
+        {
+            return [];
+        }
+
+        try
+        {
+            return PdfTextExtractor.ExtractPageBlocks(page.FilePath, page.PageIndex, imageWidth, imageHeight);
+        }
+        catch
+        {
+            return [];
+        }
     }
 
     public static SKBitmap DefaultLoadPageBitmap(DocumentPage page)
@@ -242,13 +264,83 @@ public sealed class RecognitionCoordinator
         CancellationToken ct)
     {
         using var rawBitmap = _bitmapLoader(page);
-        var (blocks, width, height) = await RecognizeWithAutoOrientAsync(rawBitmap, page, settings, allowAutoOrient: true, ct)
+
+        if (IsPdfPage(page))
+        {
+            var rawPdfBlocks = _pdfTextExtractor(page, rawBitmap.Width, rawBitmap.Height);
+            var pdfBlocks = PdfTextExtractor.TransformBlocks(
+                rawPdfBlocks,
+                rawBitmap.Width,
+                rawBitmap.Height,
+                page.RotationDegrees);
+
+            if (PdfTextExtractor.HasUsableTextLayer(pdfBlocks))
+            {
+                var normalizedDegrees = ((page.RotationDegrees % 360) + 360) % 360;
+                var width = normalizedDegrees is 90 or 270 ? rawBitmap.Height : rawBitmap.Width;
+                var height = normalizedDegrees is 90 or 270 ? rawBitmap.Width : rawBitmap.Height;
+
+                var (pdfInvoices, pdfContinuations) = ParseInvoiceRegions(
+                    pdfBlocks,
+                    page,
+                    width,
+                    height,
+                    preserveManualRegions);
+
+                if (!NeedsInvoiceOcrAssist(pdfInvoices, pdfContinuations))
+                {
+                    page.OcrBlocks = pdfBlocks.ToList();
+                    page.ImageWidth = width;
+                    page.ImageHeight = height;
+                    page.ExtractionSource = TextExtractionSource.PdfTextLayer;
+                    return new PageReprocessResult(page, pdfInvoices, pdfContinuations);
+                }
+
+                // Hybrid PDF: keep exact PDF text layer and fill uncovered image regions with OCR
+                using var uprightBitmap = ImagePreprocessor.Transform(rawBitmap, page.RotationDegrees);
+                var ocrBlocks = await _ocrEngine.RecognizeAsync(uprightBitmap, ct).ConfigureAwait(false);
+                var mergedBlocks = PdfTextExtractor.MergeWithOcrFallback(pdfBlocks, ocrBlocks);
+
+                var (mergedInvoices, mergedContinuations) = ParseInvoiceRegions(
+                    mergedBlocks,
+                    page,
+                    uprightBitmap.Width,
+                    uprightBitmap.Height,
+                    preserveManualRegions);
+
+                page.OcrBlocks = mergedBlocks.ToList();
+                page.ImageWidth = uprightBitmap.Width;
+                page.ImageHeight = uprightBitmap.Height;
+                page.ExtractionSource = TextExtractionSource.PdfTextWithOcrAssist;
+                return new PageReprocessResult(page, mergedInvoices, mergedContinuations);
+            }
+        }
+
+        var (blocks, ocrWidth, ocrHeight) = await RecognizeWithAutoOrientAsync(rawBitmap, page, settings, allowAutoOrient: true, ct)
             .ConfigureAwait(false);
 
         page.OcrBlocks = blocks.ToList();
-        page.ImageWidth = width;
-        page.ImageHeight = height;
+        page.ImageWidth = ocrWidth;
+        page.ImageHeight = ocrHeight;
+        page.ExtractionSource = TextExtractionSource.Ocr;
 
+        var (extractedInvoices, extractedContinuations) = ParseInvoiceRegions(
+            blocks,
+            page,
+            ocrWidth,
+            ocrHeight,
+            preserveManualRegions);
+
+        return new PageReprocessResult(page, extractedInvoices, extractedContinuations);
+    }
+
+    private static (List<InvoiceRecord> Invoices, List<InvoiceContinuationPage> Continuations) ParseInvoiceRegions(
+        IReadOnlyList<OcrTextBlock> blocks,
+        DocumentPage page,
+        int width,
+        int height,
+        bool preserveManualRegions)
+    {
         var hasManualRegions = preserveManualRegions && page.Regions.Any(r => r.IsManual);
         if (!hasManualRegions)
         {
@@ -277,7 +369,21 @@ public sealed class RecognitionCoordinator
             }
         }
 
-        return new PageReprocessResult(page, extractedInvoices, extractedContinuations);
+        return (extractedInvoices, extractedContinuations);
+    }
+
+    private static bool NeedsInvoiceOcrAssist(
+        IReadOnlyList<InvoiceRecord> invoices,
+        IReadOnlyList<InvoiceContinuationPage> continuations)
+    {
+        if (invoices.Count == 0 && continuations.Count == 0)
+        {
+            return true;
+        }
+
+        return invoices.Any(inv =>
+            string.IsNullOrWhiteSpace(inv.InvoiceNumber) ||
+            !inv.TotalWithTax.HasValue);
     }
 
     private async Task ProcessTablePageInternalAsync(
@@ -286,6 +392,49 @@ public sealed class RecognitionCoordinator
         CancellationToken ct)
     {
         using var rawBitmap = _bitmapLoader(page);
+
+        if (IsPdfPage(page))
+        {
+            var rawPdfBlocks = _pdfTextExtractor(page, rawBitmap.Width, rawBitmap.Height);
+            var pdfBlocks = PdfTextExtractor.TransformBlocks(
+                rawPdfBlocks,
+                rawBitmap.Width,
+                rawBitmap.Height,
+                page.RotationDegrees,
+                page.ManualTableCropNormalized);
+
+            var minReadable = page.ManualTableCropNormalized is not null ? 2 : 6;
+            if (PdfTextExtractor.HasUsableTextLayer(pdfBlocks, minReadable))
+            {
+                using var targetBitmap = ImagePreprocessor.Transform(
+                    rawBitmap,
+                    page.RotationDegrees,
+                    page.ManualTableCropNormalized);
+
+                page.ImageWidth = targetBitmap.Width;
+                page.ImageHeight = targetBitmap.Height;
+
+                var finalBlocks = pdfBlocks;
+                var needsOcrAssist = page.ManualTableCropNormalized is null &&
+                    (pdfBlocks.Count < 4 || !PdfTextExtractor.HasUsableTextLayer(pdfBlocks, minReadableChars: 20));
+
+                if (needsOcrAssist)
+                {
+                    var ocrBlocks = await _ocrEngine.RecognizeAsync(targetBitmap, ct).ConfigureAwait(false);
+                    finalBlocks = PdfTextExtractor.MergeWithOcrFallback(pdfBlocks, ocrBlocks);
+                    page.ExtractionSource = TextExtractionSource.PdfTextWithOcrAssist;
+                }
+                else
+                {
+                    page.ExtractionSource = TextExtractionSource.PdfTextLayer;
+                }
+
+                page.OcrBlocks = finalBlocks.ToList();
+                page.TableResult = _tableEngine.RecognizeTable(targetBitmap, finalBlocks);
+                return;
+            }
+        }
+
         if (page.ManualTableCropNormalized is not null)
         {
             using var transformed = ImagePreprocessor.Transform(
@@ -298,24 +447,29 @@ public sealed class RecognitionCoordinator
 
             var blocks = await _ocrEngine.RecognizeAsync(transformed, ct).ConfigureAwait(false);
             page.OcrBlocks = blocks.ToList();
+            page.ExtractionSource = TextExtractionSource.Ocr;
             page.TableResult = _tableEngine.RecognizeTable(transformed, blocks);
             return;
         }
 
-        var (ocrBlocks, width, height) = await RecognizeWithAutoOrientAsync(
+        var (ocrBlocksFull, width, height) = await RecognizeWithAutoOrientAsync(
             rawBitmap,
             page,
             settings,
             allowAutoOrient: true,
             ct).ConfigureAwait(false);
 
-        page.OcrBlocks = ocrBlocks.ToList();
+        page.OcrBlocks = ocrBlocksFull.ToList();
         page.ImageWidth = width;
         page.ImageHeight = height;
+        page.ExtractionSource = TextExtractionSource.Ocr;
 
-        using var uprightBitmap = ImagePreprocessor.Transform(rawBitmap, page.RotationDegrees);
-        page.TableResult = _tableEngine.RecognizeTable(uprightBitmap, ocrBlocks);
+        using var uprightBitmapFull = ImagePreprocessor.Transform(rawBitmap, page.RotationDegrees);
+        page.TableResult = _tableEngine.RecognizeTable(uprightBitmapFull, ocrBlocksFull);
     }
+
+    private static bool IsPdfPage(DocumentPage page) =>
+        string.Equals(Path.GetExtension(page.FilePath), ".pdf", StringComparison.OrdinalIgnoreCase);
 
     private async Task<(IReadOnlyList<OcrTextBlock> Blocks, int Width, int Height)> RecognizeWithAutoOrientAsync(
         SKBitmap rawBitmap,

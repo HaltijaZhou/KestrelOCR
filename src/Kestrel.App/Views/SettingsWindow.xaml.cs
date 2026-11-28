@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using Kestrel.App.Helpers;
 using Kestrel.App.ViewModels;
 using Microsoft.Win32;
 
@@ -12,6 +13,7 @@ public partial class SettingsWindow : Window
     public SettingsWindow(SettingsViewModel viewModel)
     {
         InitializeComponent();
+        WindowChromeHelper.ApplyLightIndustrialTitleBar(this);
         ViewModel = viewModel;
         DataContext = viewModel;
     }

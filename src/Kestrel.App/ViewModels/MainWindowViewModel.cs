@@ -176,7 +176,10 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 var records = new List<InvoiceRecord>();
                 await coordinator.RunInvoiceBatchAsync(pages, records, _settings, progress, _runCts.Token);
                 InvoiceWorkspace.RefreshAfterBatch(records);
-                StatusMessage = $"发票识别完成：共 {pages.Count} 页，提取 {records.Count} 条记录";
+                var pdfDirectCount = pages.Count(p => p.ExtractionSource == TextExtractionSource.PdfTextLayer);
+                var assistCount = pages.Count(p => p.ExtractionSource == TextExtractionSource.PdfTextWithOcrAssist);
+                var sourceNote = BuildSourceSummary(pdfDirectCount, assistCount);
+                StatusMessage = $"发票识别完成：共 {pages.Count} 页，提取 {records.Count} 条记录{sourceNote}";
             }
             else
             {
@@ -189,7 +192,10 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 var pages = TableWorkspace.Pages.Select(p => p.Model).ToList();
                 await coordinator.RunTableBatchAsync(pages, _settings, progress, _runCts.Token);
                 TableWorkspace.RefreshAfterRecognition();
-                StatusMessage = $"表格识别完成：共 {pages.Count} 页";
+                var pdfDirectCount = pages.Count(p => p.ExtractionSource == TextExtractionSource.PdfTextLayer);
+                var assistCount = pages.Count(p => p.ExtractionSource == TextExtractionSource.PdfTextWithOcrAssist);
+                var sourceNote = BuildSourceSummary(pdfDirectCount, assistCount);
+                StatusMessage = $"表格识别完成：共 {pages.Count} 页{sourceNote}";
             }
         }
         catch (OperationCanceledException)
@@ -349,6 +355,26 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         _loadedThreadCount = _settings.MaxCpuThreads;
         _loadedModelDir = _settings.ModelDirectory;
         return _coordinator;
+    }
+
+    private static string BuildSourceSummary(int pdfDirectCount, int assistCount)
+    {
+        if (pdfDirectCount > 0 && assistCount > 0)
+        {
+            return $"（PDF文本直提 {pdfDirectCount} 页，文本+OCR辅助 {assistCount} 页）";
+        }
+
+        if (pdfDirectCount > 0)
+        {
+            return $"（PDF文本直提 {pdfDirectCount} 页）";
+        }
+
+        if (assistCount > 0)
+        {
+            return $"（文本+OCR辅助 {assistCount} 页）";
+        }
+
+        return string.Empty;
     }
 
     private void DisposeEngines()

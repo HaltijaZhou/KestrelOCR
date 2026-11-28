@@ -2,6 +2,9 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Media3D;
 using Kestrel.App.ViewModels;
 using Kestrel.Core.Invoices;
 using Kestrel.Core.Models;
@@ -56,9 +59,8 @@ public partial class InvoiceResultPanel : UserControl
             var btn = new Button
             {
                 Content = $"第 {i + 1} 张",
-                Style = (Style)FindResource(idx == _workspace.SelectedRecordIndexInPage ? "PrimaryButton" : "SecondaryButton"),
-                Padding = new Thickness(10, 4, 10, 4),
-                Margin = new Thickness(0, 0, 6, 0)
+                Style = (Style)FindResource(idx == _workspace.SelectedRecordIndexInPage ? "TabSegmentActiveButton" : "TabSegmentButton"),
+                Margin = new Thickness(0, 0, 5, 0)
             };
             btn.Click += (_, _) =>
             {
@@ -156,6 +158,67 @@ public partial class InvoiceResultPanel : UserControl
         {
             _workspace.RequestFieldHighlight(fieldName);
         }
+    }
+
+    private void ItemsGrid_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (_isBinding || _workspace is null || e.OriginalSource is not DependencyObject source)
+        {
+            return;
+        }
+
+        var cell = FindAncestor<DataGridCell>(source);
+        if (cell is not null)
+        {
+            if (cell.DataContext is InvoiceItem item)
+            {
+                _workspace.RequestItemHighlight(item, GetColumnFieldName(cell.Column));
+            }
+
+            return;
+        }
+
+        var row = FindAncestor<DataGridRow>(source);
+        if (row?.Item is InvoiceItem rowItem)
+        {
+            _workspace.RequestItemHighlight(rowItem);
+        }
+    }
+
+    private void ItemsGrid_CurrentCellChanged(object? sender, EventArgs e)
+    {
+        if (_isBinding || _workspace is null || Mouse.LeftButton == MouseButtonState.Pressed)
+        {
+            return;
+        }
+
+        var currentCell = ItemsGrid.CurrentCell;
+        if (currentCell.Item is InvoiceItem item)
+        {
+            _workspace.RequestItemHighlight(item, GetColumnFieldName(currentCell.Column));
+        }
+    }
+
+    private static string? GetColumnFieldName(DataGridColumn? column) =>
+        column is DataGridBoundColumn { Binding: Binding { Path.Path: string path } } && !string.IsNullOrWhiteSpace(path)
+            ? path
+            : null;
+
+    private static T? FindAncestor<T>(DependencyObject? current) where T : DependencyObject
+    {
+        while (current is not null)
+        {
+            if (current is T match)
+            {
+                return match;
+            }
+
+            current = current is Visual or Visual3D
+                ? VisualTreeHelper.GetParent(current)
+                : LogicalTreeHelper.GetParent(current);
+        }
+
+        return null;
     }
 
     private void IssueItem_Click(object sender, RoutedEventArgs e)

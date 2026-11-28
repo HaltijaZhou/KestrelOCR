@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Grid Background="{StaticResource Brush.WorkspaceBg}">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
+            <RowDefinition Height="38" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
@@ -11,15 +11,26 @@
                 Background="{StaticResource Brush.PanelAltBg}"
                 BorderBrush="{StaticResource Brush.PanelBorder}"
                 BorderThickness="0,0,0,1"
-                Padding="12,8">
+                Padding="12,0">
             <DockPanel>
                 <Button DockPanel.Dock="Right"
-                        Content="下一处告警项"
-                        Style="{StaticResource SecondaryButton}"
-                        Click="NextAlert_Click" />
+                        Style="{StaticResource SubToolbarButton}"
+                        VerticalAlignment="Center"
+                        Click="NextAlert_Click">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Data="{StaticResource Icon.Alert}"
+                              Stroke="{StaticResource Brush.StatusAmber}"
+                              StrokeThickness="1.5"
+                              Width="13" Height="13"
+                              Stretch="Uniform"
+                              Margin="0,0,5,0"
+                              VerticalAlignment="Center" />
+                        <TextBlock Text="下一处告警项" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
 
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="本页票据：" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <TextBlock Text="本页票据" Style="{StaticResource SectionLabelText}" Margin="0,0,10,0" />
                     <ItemsControl x:Name="PageInvoiceTabs">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
@@ -31,12 +42,37 @@
             </DockPanel>
         </Border>
 
-        <TextBlock Grid.Row="1"
-                   x:Name="EmptyHintText"
-                   Text="识别完成后，此处显示发票结构化字段与货物明细"
-                   Foreground="{StaticResource Brush.TextSecondary}"
-                   HorizontalAlignment="Center"
-                   VerticalAlignment="Center" />
+        <!-- Empty State -->
+        <Border Grid.Row="1"
+                x:Name="EmptyHintText"
+                Margin="24"
+                Padding="20,28"
+                MaxWidth="340"
+                VerticalAlignment="Center"
+                HorizontalAlignment="Center"
+                Background="{StaticResource Brush.SurfaceElevated}"
+                BorderBrush="{StaticResource Brush.PanelBorder}"
+                BorderThickness="1">
+            <StackPanel HorizontalAlignment="Center">
+                <Path Data="{StaticResource Icon.Document}"
+                      Stroke="{StaticResource Brush.TextMuted}"
+                      StrokeThickness="1.4"
+                      Width="26" Height="26"
+                      Stretch="Uniform"
+                      HorizontalAlignment="Center"
+                      Margin="0,0,0,10" />
+                <TextBlock Text="发票结构化校对区"
+                           FontSize="14"
+                           FontWeight="SemiBold"
+                           HorizontalAlignment="Center" />
+                <TextBlock Text="识别完成后，此处展示发票台账字段、金额核验与货物明细"
+                           FontSize="12"
+                           Foreground="{StaticResource Brush.TextMuted}"
+                           TextWrapping="Wrap"
+                           TextAlignment="Center"
+                           Margin="0,6,0,0" />
+            </StackPanel>
+        </Border>
 
         <ScrollViewer Grid.Row="1"
                       x:Name="RecordFormScroll"
@@ -55,18 +91,22 @@
                     <StackPanel>
                         <TextBlock Text="疑似上一张发票的《销货清单》续页"
                                    FontWeight="Bold"
-                                   Foreground="#FCD34D" />
+                                   FontSize="13"
+                                   Foreground="{StaticResource Brush.AlertAmberText}" />
                         <TextBlock Text="未从清单中识别到匹配的发票号码，请核对后选择操作："
-                                   Foreground="#FDE68A"
-                                   FontSize="12.5"
-                                   Margin="0,4,0,8" />
+                                   Foreground="{StaticResource Brush.AlertAmberText}"
+                                   FontSize="12"
+                                   Margin="0,4,0,10" />
                         <StackPanel Orientation="Horizontal">
                             <Button Content="并入上一张发票"
                                     Style="{StaticResource PrimaryButton}"
+                                    MinHeight="28"
+                                    Padding="12,4"
+                                    FontSize="12"
                                     Click="MergeContinuation_Click"
                                     Margin="0,0,8,0" />
                             <Button Content="拆为独立记录"
-                                    Style="{StaticResource SecondaryButton}"
+                                    Style="{StaticResource SubToolbarButton}"
                                     Click="SplitContinuation_Click" />
                         </StackPanel>
                     </StackPanel>
@@ -78,16 +118,18 @@
                         Background="{StaticResource Brush.AlertRedBg}"
                         BorderBrush="{StaticResource Brush.StatusRed}"
                         BorderThickness="1"
-                        Padding="10"
                         Margin="0,0,0,10">
                     <StackPanel>
-                        <TextBlock Text="VALIDATION ALERTS // 校对告警（点击定位原图）"
-                                   FontFamily="{StaticResource Font.Mono}"
-                                   FontSize="11.5"
-                                   FontWeight="Bold"
-                                   Foreground="#FCA5A5"
-                                   Margin="0,0,0,6" />
-                        <ItemsControl x:Name="IssuesList">
+                        <Border Background="#FEE2E2"
+                                BorderBrush="#FECACA"
+                                BorderThickness="0,0,0,1"
+                                Padding="10,6">
+                            <TextBlock Text="校对告警（点击定位原图）"
+                                       FontSize="12"
+                                       FontWeight="Bold"
+                                       Foreground="{StaticResource Brush.AlertRedText}" />
+                        </Border>
+                        <ItemsControl x:Name="IssuesList" Padding="10,6">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Button Background="Transparent"
@@ -99,7 +141,7 @@
                                             Click="IssueItem_Click">
                                         <TextBlock Text="{Binding Message}"
                                                    TextWrapping="Wrap"
-                                                   Foreground="#FECACA"
+                                                   Foreground="{StaticResource Brush.AlertRedText}"
                                                    FontSize="12.5" />
                                     </Button>
                                 </DataTemplate>
@@ -108,120 +150,169 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Basic Metadata -->
+                <!-- Section 1: Basic Metadata (2-Column Precision Grid) -->
                 <Border Style="{StaticResource IndustrialCard}" Margin="0,0,0,10">
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="85" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-
-                        <TextBlock Grid.Row="0" Grid.Column="0" Text="发票类型" Foreground="{StaticResource Brush.TextSecondary}" VerticalAlignment="Center" Margin="0,0,0,8" />
-                        <TextBox Grid.Row="0" Grid.Column="1" x:Name="TypeBox" Style="{StaticResource FieldTextBox}" Margin="0,0,0,8"
-                                 GotFocus="FieldBox_GotFocus" Tag="InvoiceType" />
-
-                        <TextBlock Grid.Row="1" Grid.Column="0" Text="发票代码" Foreground="{StaticResource Brush.TextSecondary}" VerticalAlignment="Center" Margin="0,0,0,8" />
-                        <TextBox Grid.Row="1" Grid.Column="1" x:Name="CodeBox" Style="{StaticResource MonoNumberTextBox}" Margin="0,0,0,8"
-                                 GotFocus="FieldBox_GotFocus" Tag="InvoiceCode" />
-
-                        <TextBlock Grid.Row="2" Grid.Column="0" Text="发票号码" Foreground="{StaticResource Brush.TextSecondary}" VerticalAlignment="Center" Margin="0,0,0,8" />
-                        <TextBox Grid.Row="2" Grid.Column="1" x:Name="NumberBox" Style="{StaticResource MonoNumberTextBox}" Margin="0,0,0,8"
-                                 GotFocus="FieldBox_GotFocus" Tag="InvoiceNumber" />
-
-                        <TextBlock Grid.Row="3" Grid.Column="0" Text="开票日期" Foreground="{StaticResource Brush.TextSecondary}" VerticalAlignment="Center" />
-                        <TextBox Grid.Row="3" Grid.Column="1" x:Name="DateBox" Style="{StaticResource MonoNumberTextBox}"
-                                 GotFocus="FieldBox_GotFocus" Tag="IssueDate" />
-                    </Grid>
-                </Border>
-
-                <!-- Buyer & Seller -->
-                <Border Style="{StaticResource IndustrialCard}" Margin="0,0,0,10">
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="85" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-
-                        <TextBlock Grid.Row="0" Grid.Column="0" Text="购买方" Foreground="{StaticResource Brush.TextSecondary}" VerticalAlignment="Center" Margin="0,0,0,8" />
-                        <TextBox Grid.Row="0" Grid.Column="1" x:Name="BuyerNameBox" Style="{StaticResource FieldTextBox}" Margin="0,0,0,8"
-                                 GotFocus="FieldBox_GotFocus" Tag="BuyerName" />
-
-                        <TextBlock Grid.Row="1" Grid.Column="0" Text="买方税号" Foreground="{StaticResource Brush.TextSecondary}" VerticalAlignment="Center" Margin="0,0,0,8" />
-                        <TextBox Grid.Row="1" Grid.Column="1" x:Name="BuyerTaxBox" Style="{StaticResource MonoNumberTextBox}" Margin="0,0,0,8"
-                                 GotFocus="FieldBox_GotFocus" Tag="BuyerTaxId" />
-
-                        <TextBlock Grid.Row="2" Grid.Column="0" Text="销售方" Foreground="{StaticResource Brush.TextSecondary}" VerticalAlignment="Center" Margin="0,0,0,8" />
-                        <TextBox Grid.Row="2" Grid.Column="1" x:Name="SellerNameBox" Style="{StaticResource FieldTextBox}" Margin="0,0,0,8"
-                                 GotFocus="FieldBox_GotFocus" Tag="SellerName" />
-
-                        <TextBlock Grid.Row="3" Grid.Column="0" Text="卖方税号" Foreground="{StaticResource Brush.TextSecondary}" VerticalAlignment="Center" />
-                        <TextBox Grid.Row="3" Grid.Column="1" x:Name="SellerTaxBox" Style="{StaticResource MonoNumberTextBox}"
-                                 GotFocus="FieldBox_GotFocus" Tag="SellerTaxId" />
-                    </Grid>
-                </Border>
-
-                <!-- Totals -->
-                <Border Style="{StaticResource IndustrialCard}" Margin="0,0,0,10">
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="85" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-
-                        <TextBlock Grid.Row="0" Grid.Column="0" Text="合计金额" Foreground="{StaticResource Brush.TextSecondary}" VerticalAlignment="Center" Margin="0,0,0,8" />
-                        <TextBox Grid.Row="0" Grid.Column="1" x:Name="TotalAmountBox" Style="{StaticResource MonoNumberTextBox}" Margin="0,0,0,8"
-                                 GotFocus="FieldBox_GotFocus" Tag="TotalAmount" />
-
-                        <TextBlock Grid.Row="1" Grid.Column="0" Text="合计税额" Foreground="{StaticResource Brush.TextSecondary}" VerticalAlignment="Center" Margin="0,0,0,8" />
-                        <TextBox Grid.Row="1" Grid.Column="1" x:Name="TotalTaxBox" Style="{StaticResource MonoNumberTextBox}" Margin="0,0,0,8"
-                                 GotFocus="FieldBox_GotFocus" Tag="TotalTax" />
-
-                        <TextBlock Grid.Row="2" Grid.Column="0" Text="价税合计" FontWeight="Bold" VerticalAlignment="Center" />
-                        <TextBox Grid.Row="2" Grid.Column="1" x:Name="TotalWithTaxBox" Style="{StaticResource MonoNumberTextBox}" FontWeight="Bold"
-                                 GotFocus="FieldBox_GotFocus" Tag="TotalWithTax" />
-                    </Grid>
-                </Border>
-
-                <!-- Line Items -->
-                <Border Style="{StaticResource IndustrialCard}">
                     <StackPanel>
-                        <TextBlock Text="LINE ITEMS // 货物或应税劳务明细"
-                                   FontFamily="{StaticResource Font.Mono}"
-                                   FontSize="11.5"
-                                   Foreground="{StaticResource Brush.TextSecondary}"
-                                   Margin="0,0,0,8" />
-                        <DataGrid x:Name="ItemsGrid"
+                        <Border Style="{StaticResource CardHeaderStrip}">
+                            <TextBlock Text="票据基础信息" Style="{StaticResource SectionLabelText}" />
+                        </Border>
+                        <Grid Margin="12,10,12,12">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="10" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,0,10">
+                                <TextBlock Text="发票类型" Style="{StaticResource FieldLabelText}" />
+                                <TextBox x:Name="TypeBox" Style="{StaticResource FieldTextBox}"
+                                         GotFocus="FieldBox_GotFocus" Tag="InvoiceType" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Row="0" Grid.Column="2" Margin="0,0,0,10">
+                                <TextBlock Text="开票日期" Style="{StaticResource FieldLabelText}" />
+                                <TextBox x:Name="DateBox" Style="{StaticResource MonoNumberTextBox}"
+                                         GotFocus="FieldBox_GotFocus" Tag="IssueDate" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Row="1" Grid.Column="0">
+                                <TextBlock Text="发票代码" Style="{StaticResource FieldLabelText}" />
+                                <TextBox x:Name="CodeBox" Style="{StaticResource MonoNumberTextBox}"
+                                         GotFocus="FieldBox_GotFocus" Tag="InvoiceCode" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Row="1" Grid.Column="2">
+                                <TextBlock Text="发票号码" Style="{StaticResource FieldLabelText}" />
+                                <TextBox x:Name="NumberBox" Style="{StaticResource MonoNumberTextBox}"
+                                         GotFocus="FieldBox_GotFocus" Tag="InvoiceNumber" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Section 2: Buyer & Seller -->
+                <Border Style="{StaticResource IndustrialCard}" Margin="0,0,0,10">
+                    <StackPanel>
+                        <Border Style="{StaticResource CardHeaderStrip}">
+                            <TextBlock Text="购销双方信息" Style="{StaticResource SectionLabelText}" />
+                        </Border>
+                        <Grid Margin="12,10,12,12">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="72" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <TextBlock Grid.Row="0" Grid.Column="0" Text="购买方" Foreground="{StaticResource Brush.TextSecondary}" FontSize="12.5" VerticalAlignment="Center" Margin="0,0,0,8" />
+                            <TextBox Grid.Row="0" Grid.Column="1" x:Name="BuyerNameBox" Style="{StaticResource FieldTextBox}" Margin="0,0,0,8"
+                                     GotFocus="FieldBox_GotFocus" Tag="BuyerName" />
+
+                            <TextBlock Grid.Row="1" Grid.Column="0" Text="买方税号" Foreground="{StaticResource Brush.TextSecondary}" FontSize="12.5" VerticalAlignment="Center" Margin="0,0,0,8" />
+                            <TextBox Grid.Row="1" Grid.Column="1" x:Name="BuyerTaxBox" Style="{StaticResource MonoNumberTextBox}" Margin="0,0,0,8"
+                                     GotFocus="FieldBox_GotFocus" Tag="BuyerTaxId" />
+
+                            <TextBlock Grid.Row="2" Grid.Column="0" Text="销售方" Foreground="{StaticResource Brush.TextSecondary}" FontSize="12.5" VerticalAlignment="Center" Margin="0,0,0,8" />
+                            <TextBox Grid.Row="2" Grid.Column="1" x:Name="SellerNameBox" Style="{StaticResource FieldTextBox}" Margin="0,0,0,8"
+                                     GotFocus="FieldBox_GotFocus" Tag="SellerName" />
+
+                            <TextBlock Grid.Row="3" Grid.Column="0" Text="卖方税号" Foreground="{StaticResource Brush.TextSecondary}" FontSize="12.5" VerticalAlignment="Center" />
+                            <TextBox Grid.Row="3" Grid.Column="1" x:Name="SellerTaxBox" Style="{StaticResource MonoNumberTextBox}"
+                                     GotFocus="FieldBox_GotFocus" Tag="SellerTaxId" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Section 3: Financial Totals (3-Column Aligned Strip) -->
+                <Border Style="{StaticResource IndustrialCard}" Margin="0,0,0,10">
+                    <StackPanel>
+                        <Border Style="{StaticResource CardHeaderStrip}">
+                            <TextBlock Text="金额汇总" Style="{StaticResource SectionLabelText}" />
+                        </Border>
+                        <Grid Margin="12,10,12,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="8" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="8" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="合计金额 (不含税)" Style="{StaticResource FieldLabelText}" />
+                                <TextBox x:Name="TotalAmountBox" Style="{StaticResource MonoNumberTextBox}"
+                                         HorizontalContentAlignment="Right"
+                                         GotFocus="FieldBox_GotFocus" Tag="TotalAmount" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="合计税额" Style="{StaticResource FieldLabelText}" />
+                                <TextBox x:Name="TotalTaxBox" Style="{StaticResource MonoNumberTextBox}"
+                                         HorizontalContentAlignment="Right"
+                                         GotFocus="FieldBox_GotFocus" Tag="TotalTax" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="4">
+                                <TextBlock Text="价税合计" Style="{StaticResource FieldLabelText}" FontWeight="SemiBold" Foreground="{StaticResource Brush.AccentBlue}" />
+                                <TextBox x:Name="TotalWithTaxBox" Style="{StaticResource MonoNumberTextBox}"
+                                         FontWeight="Bold"
+                                         Foreground="{StaticResource Brush.AccentBlue}"
+                                         Background="{StaticResource Brush.AccentSoftBg}"
+                                         BorderBrush="{StaticResource Brush.AccentSoftBorder}"
+                                         HorizontalContentAlignment="Right"
+                                         GotFocus="FieldBox_GotFocus" Tag="TotalWithTax" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Section 4: Line Items -->
+                <Border Style="{StaticResource IndustrialCard}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Border Grid.Row="0" Style="{StaticResource CardHeaderStrip}">
+                            <TextBlock Text="货物或应税劳务明细" Style="{StaticResource SectionLabelText}" />
+                        </Border>
+                        <DataGrid Grid.Row="1"
+                                  x:Name="ItemsGrid"
                                   AutoGenerateColumns="False"
                                   CanUserAddRows="True"
                                   HeadersVisibility="Column"
                                   GridLinesVisibility="All"
+                                  BorderThickness="0"
+                                  HorizontalAlignment="Stretch"
+                                  HorizontalScrollBarVisibility="Disabled"
                                   FontSize="12.5"
-                                  MaxHeight="220">
+                                  MaxHeight="240"
+                                  PreviewMouseLeftButtonDown="ItemsGrid_PreviewMouseLeftButtonDown"
+                                  CurrentCellChanged="ItemsGrid_CurrentCellChanged">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="名称" Binding="{Binding Name}" Width="150" />
-                                <DataGridTextColumn Header="金额" Binding="{Binding Amount}" Width="75" />
-                                <DataGridTextColumn Header="税率" Binding="{Binding TaxRate}" Width="55" />
-                                <DataGridTextColumn Header="税额" Binding="{Binding TaxAmount}" Width="70" />
+                                <DataGridTextColumn Header="名称" Binding="{Binding Name}" Width="*" MinWidth="140">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                            <Setter Property="VerticalAlignment" Value="Center" />
+                                            <Setter Property="Padding" Value="2,0" />
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="金额" Binding="{Binding Amount}" Width="82" MinWidth="70" ElementStyle="{StaticResource DataGridMonoRightText}" />
+                                <DataGridTextColumn Header="税率" Binding="{Binding TaxRate}" Width="56" MinWidth="48" ElementStyle="{StaticResource DataGridMonoRightText}" />
+                                <DataGridTextColumn Header="税额" Binding="{Binding TaxAmount}" Width="76" MinWidth="66" ElementStyle="{StaticResource DataGridMonoRightText}" />
                             </DataGrid.Columns>
                         </DataGrid>
-                    </StackPanel>
+                    </Grid>
                 </Border>
             </StackPanel>
         </ScrollViewer>

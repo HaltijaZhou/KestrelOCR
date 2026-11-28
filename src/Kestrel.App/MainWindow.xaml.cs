@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using Kestrel.App.Helpers;
 using Kestrel.App.ViewModels;
 using Kestrel.App.Views;
 using Kestrel.Core.ModelManagement;
@@ -34,6 +35,7 @@ public partial class MainWindow : Window
     public MainWindow(AppSettings settings, ModelManifest manifest, SettingsStore settingsStore)
     {
         InitializeComponent();
+        WindowChromeHelper.ApplyLightIndustrialTitleBar(this);
 
         _viewModel = new MainWindowViewModel(settings, manifest, settingsStore);
         DataContext = _viewModel;

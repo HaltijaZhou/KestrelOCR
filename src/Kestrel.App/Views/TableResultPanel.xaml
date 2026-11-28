@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Grid Background="{StaticResource Brush.WorkspaceBg}">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
+            <RowDefinition Height="38" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
@@ -11,27 +11,60 @@
                 Background="{StaticResource Brush.PanelAltBg}"
                 BorderBrush="{StaticResource Brush.PanelBorder}"
                 BorderThickness="0,0,0,1"
-                Padding="12,8">
+                Padding="12,0">
             <DockPanel>
                 <Button DockPanel.Dock="Right"
-                        Content="复制整表 (TSV)"
-                        Style="{StaticResource SecondaryButton}"
-                        Click="CopyTsv_Click" />
+                        Style="{StaticResource SubToolbarButton}"
+                        VerticalAlignment="Center"
+                        Click="CopyTsv_Click">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Data="{StaticResource Icon.Copy}"
+                              Stroke="{StaticResource Brush.TextPrimary}"
+                              StrokeThickness="1.5"
+                              Width="13" Height="13"
+                              Stretch="Uniform"
+                              Margin="0,0,5,0"
+                              VerticalAlignment="Center" />
+                        <TextBlock Text="复制整表 (TSV)" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
                 <TextBlock x:Name="GridSummaryText"
-                           Text="TABLE GRID // 通用表格编辑区"
-                           FontFamily="{StaticResource Font.Mono}"
-                           FontSize="12"
-                           FontWeight="SemiBold"
-                           VerticalAlignment="Center" />
+                           Text="通用表格编辑区"
+                           Style="{StaticResource SectionLabelText}" />
             </DockPanel>
         </Border>
 
-        <TextBlock Grid.Row="1"
-                   x:Name="EmptyHintText"
-                   Text="识别完成后，此处以合并单元格网格展示可编辑表格"
-                   Foreground="{StaticResource Brush.TextSecondary}"
-                   HorizontalAlignment="Center"
-                   VerticalAlignment="Center" />
+        <!-- Empty State -->
+        <Border Grid.Row="1"
+                x:Name="EmptyHintText"
+                Margin="24"
+                Padding="20,28"
+                MaxWidth="340"
+                VerticalAlignment="Center"
+                HorizontalAlignment="Center"
+                Background="{StaticResource Brush.SurfaceElevated}"
+                BorderBrush="{StaticResource Brush.PanelBorder}"
+                BorderThickness="1">
+            <StackPanel HorizontalAlignment="Center">
+                <Path Data="{StaticResource Icon.Table}"
+                      Stroke="{StaticResource Brush.TextMuted}"
+                      StrokeThickness="1.4"
+                      Width="26" Height="26"
+                      Stretch="Uniform"
+                      HorizontalAlignment="Center"
+                      Margin="0,0,0,10" />
+                <TextBlock Text="表格结构化编辑区"
+                           FontSize="14"
+                           FontWeight="SemiBold"
+                           HorizontalAlignment="Center" />
+                <TextBlock Text="识别完成后，此处以合并单元格网格展示可编辑表格，点击任意单元格联动定位原图"
+                           FontSize="12"
+                           Foreground="{StaticResource Brush.TextMuted}"
+                           TextWrapping="Wrap"
+                           TextAlignment="Center"
+                           Margin="0,6,0,0" />
+            </StackPanel>
+        </Border>
 
         <ScrollViewer Grid.Row="1"
                       x:Name="TableScroll"
@@ -39,7 +72,13 @@
                       HorizontalScrollBarVisibility="Auto"
                       VerticalScrollBarVisibility="Auto"
                       Padding="12">
-            <Grid x:Name="DynamicTableGrid" Background="{StaticResource Brush.InputBg}" />
+            <Border BorderBrush="{StaticResource Brush.BorderStrong}"
+                    BorderThickness="1"
+                    Background="{StaticResource Brush.SurfaceElevated}"
+                    HorizontalAlignment="Stretch"
+                    VerticalAlignment="Top">
+                <Grid x:Name="DynamicTableGrid" Background="{StaticResource Brush.SurfaceElevated}" />
+            </Border>
         </ScrollViewer>
     </Grid>
 </UserControl>

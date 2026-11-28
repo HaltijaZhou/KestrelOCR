@@ -66,6 +66,16 @@ public partial class PageQueueItemViewModel : ObservableObject
 
     public bool HasRegionBadge => Model.Regions.Count > 1;
 
+    public string ExtractionSourceBadgeText => Model.ExtractionSource switch
+    {
+        TextExtractionSource.PdfTextLayer => "PDF直提",
+        TextExtractionSource.PdfTextWithOcrAssist => "文本+OCR",
+        TextExtractionSource.Ocr => "OCR",
+        _ => string.Empty
+    };
+
+    public bool HasExtractionSourceBadge => Model.ExtractionSource != TextExtractionSource.None;
+
     public string DurationText =>
         Model.DurationMs > 0 ? $"{Model.DurationMs} ms" : string.Empty;
 
@@ -83,6 +93,8 @@ public partial class PageQueueItemViewModel : ObservableObject
         OnPropertyChanged(nameof(StatusColorHex));
         OnPropertyChanged(nameof(RegionBadgeText));
         OnPropertyChanged(nameof(HasRegionBadge));
+        OnPropertyChanged(nameof(ExtractionSourceBadgeText));
+        OnPropertyChanged(nameof(HasExtractionSourceBadge));
         OnPropertyChanged(nameof(DurationText));
         OnPropertyChanged(nameof(ErrorMessage));
         OnPropertyChanged(nameof(RotationDegrees));

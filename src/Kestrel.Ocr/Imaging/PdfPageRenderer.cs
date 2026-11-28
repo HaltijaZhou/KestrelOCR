@@ -6,7 +6,7 @@ namespace Kestrel.Ocr.Imaging;
 
 public static class PdfPageRenderer
 {
-    private static readonly Lock PdfiumLock = new();
+    internal static readonly Lock PdfiumLock = new();
 
     public static int GetPageCount(string pdfPath)
     {
