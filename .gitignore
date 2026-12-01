@@ -24,3 +24,10 @@ logs/
 *.tmp
 TestResults/
 coverage/
+
+# Local launcher shortcut (machine-specific path)
+KestrelOCR.lnk
+
+# Generated export outputs under test fixtures
+docs/test/exceltest/表格提取_*.xlsx
+docs/test/invoicetest/发票台账_*.xlsx
