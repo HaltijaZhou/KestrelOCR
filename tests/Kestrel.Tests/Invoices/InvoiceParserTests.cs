@@ -210,4 +210,200 @@ public class InvoiceParserTests
         Assert.True(ok);
         Assert.Equal((decimal)expected, actual);
     }
+
+    [Fact]
+    public void Parse_DoesNotConfuseSummaryTaxWithTotalWithTax_AndExtractsSpecAndAlphanumericWrappedNames()
+    {
+        var page = new DocumentPage { FilePath = "sample1.jpg", PageIndex = 0, PageCount = 1 };
+        var region = new InvoiceRegion { Bounds = new BoundingBox(0, 0, 1506, 1008), Label = "票据 #1" };
+
+        // Minimized repro of a sample invoice: tight spacing between 合计 and 价税合计, 22*9 spec, and wrapped "纹钢HRB400E"
+        var blocks = new[]
+        {
+            MakeBlock("电子发票", 407, 56, 202, 58),
+            MakeBlock("增值税专用发票)", 660, 52, 379, 71),
+            MakeBlock("发票号码：00000000000000000003", 1095, 76, 343, 36),
+            MakeBlock("开票日期：2026年10月22日", 1093, 120, 272, 31),
+            MakeBlock("名称：示例购买方有限公司", 87, 239, 330, 30),
+            MakeBlock("名称：示例销售方有限公司", 792, 234, 356, 36),
+            MakeBlock("项目名称", 112, 376, 99, 31),
+            MakeBlock("规格型号", 296, 376, 98, 31),
+            MakeBlock("单位", 472, 374, 77, 33),
+            MakeBlock("数量", 657, 374, 76, 32),
+            MakeBlock("单价", 834, 374, 78, 33),
+            MakeBlock("金额", 1014, 374, 78, 33),
+            MakeBlock("税率/征收率", 1113, 376, 134, 31),
+            MakeBlock("税额", 1375, 372, 81, 35),
+
+            MakeBlock("*黑色金属冶炼压延品*螺", 31, 397, 258, 37),
+            MakeBlock("22*9", 276, 401, 75, 32),
+            MakeBlock("吨", 488, 401, 39, 32),
+            MakeBlock("12.23", 665, 401, 74, 33),
+            MakeBlock("2858.41431558839", 738, 401, 174, 30),
+            MakeBlock("34958. 41", 988, 399, 103, 34),
+            MakeBlock("13%", 1158, 399, 51, 36),
+            MakeBlock("4544.59", 1374, 401, 89, 32),
+            MakeBlock("纹钢HRB400E", 31, 431, 133, 32),
+
+            // Last wrapped name sitting close above 合计 row
+            MakeBlock("*黑色金属冶炼压延品*螺", 29, 586, 258, 41),
+            MakeBlock("10", 296, 588, 40, 32),
+            MakeBlock("吨", 491, 591, 36, 31),
+            MakeBlock("0.5 3008.84955752212", 690, 594, 221, 27),
+            MakeBlock("1504.42", 1002, 592, 90, 32),
+            MakeBlock("13%", 1160, 590, 47, 33),
+            MakeBlock("195.58", 1386, 592, 78, 32),
+            MakeBlock("纹钢HRB400E", 29, 619, 138, 38),
+
+            MakeBlock("合", 147, 653, 25, 28),
+            MakeBlock("计", 258, 651, 27, 30),
+            MakeBlock("￥106226. 54", 966, 648, 131, 32),
+            MakeBlock("￥13809.46", 1347, 649, 117, 34),
+
+            MakeBlock("价税合计(大写）", 118, 696, 178, 35),
+            MakeBlock("壹拾贰万零叁拾陆圆整", 416, 692, 263, 36),
+            MakeBlock("（小写）￥120036.00", 1025, 691, 224, 40)
+        };
+
+        var outcome = InvoiceParser.Parse(blocks, page, region);
+        var rec = outcome.Record!;
+
+        Assert.Equal(106226.54m, rec.TotalAmount);
+        Assert.Equal(13809.46m, rec.TotalTax);
+        Assert.Equal(120036.00m, rec.TotalWithTax);
+        Assert.Equal(2, rec.Items.Count);
+        Assert.Equal("*黑色金属冶炼压延品*螺纹钢HRB400E", rec.Items[0].Name);
+        Assert.Equal("22*9", rec.Items[0].Specification);
+        Assert.Equal(12.23m, rec.Items[0].Quantity);
+        Assert.Equal("*黑色金属冶炼压延品*螺纹钢HRB400E", rec.Items[1].Name);
+        Assert.Equal("10", rec.Items[1].Specification);
+        Assert.Equal(0.5m, rec.Items[1].Quantity);
+    }
+
+    [Fact]
+    public void Parse_HandlesSplitBuyerNameLabel_MergedAmountTaxRateHeader_AndTightlyWrappedThreeLineItemNames()
+    {
+        var page = new DocumentPage { FilePath = "sample3.jpg", PageIndex = 0, PageCount = 1 };
+        var region = new InvoiceRegion { Bounds = new BoundingBox(0, 0, 1983, 1280), Label = "票据 #1" };
+
+        // Minimized repro of a sample invoice
+        var blocks = new[]
+        {
+            MakeBlock("电子发票（普通发票）", 699, 75, 618, 104),
+            MakeBlock("发票号码：00000000000000000005", 1475, 77, 416, 47),
+            MakeBlock("开票日期：2026年11月05日", 1475, 128, 332, 41),
+            MakeBlock("名", 129, 314, 35, 33),
+            MakeBlock("称：示例购买方有限公司", 152, 308, 347, 45),
+            MakeBlock("名", 1057, 311, 36, 37),
+            MakeBlock("名称：示例销售方有限公司", 1077, 308, 399, 41),
+            MakeBlock("项目名称", 183, 469, 133, 41),
+            MakeBlock("规格型号", 512, 469, 131, 41),
+            MakeBlock("单位", 756, 467, 70, 43),
+            MakeBlock("数量", 999, 469, 76, 43),
+            MakeBlock("单价", 1228, 471, 75, 37),
+            MakeBlock("金额税率/征收率", 1458, 467, 266, 45),
+            MakeBlock("税额", 1839, 469, 92, 43),
+
+            // 3-line wrapped item name where line 2 overlaps Y closely with line 1, plus TP402 spec
+            MakeBlock("*文具*得力（deli）票夹90mm", 78, 498, 421, 34),
+            MakeBlock("TP402", 509, 500, 70, 36),
+            MakeBlock("只", 767, 500, 38, 34),
+            MakeBlock("5", 1036, 497, 46, 48),
+            MakeBlock("11. 858", 1212, 500, 94, 38),
+            MakeBlock("59. 29", 1464, 500, 80, 36),
+            MakeBlock("13%", 1594, 502, 48, 30),
+            MakeBlock("7.71", 1857, 496, 79, 46),
+            MakeBlock("号书夹办公用品资料夹", 78, 516, 419, 35),
+            MakeBlock("2只+", 76, 536, 46, 31),
+
+            // Negative discount row with 2-line wrapped name where line 2 X < line 1 X
+            MakeBlock("*文具*得力（deli）票夹90mm", 78, 577, 417, 33),
+            MakeBlock("-13.63", 1452, 581, 94, 41),
+            MakeBlock("13%", 1591, 576, 53, 40),
+            MakeBlock("-1.77", 1854, 580, 80, 38),
+            MakeBlock("2只+", 74, 596, 417, 34),
+
+            MakeBlock("合", 202, 841, 25, 26),
+            MakeBlock("计", 330, 836, 33, 33),
+            MakeBlock("¥45.66", 1351, 830, 101, 35),
+            MakeBlock("¥5.94", 1844, 825, 92, 44),
+            MakeBlock("价税合计(大写)", 175, 892, 209, 45),
+            MakeBlock("伍拾壹圆陆角", 577, 890, 190, 48),
+            MakeBlock("(小写)¥51.60", 1382, 892, 199, 45)
+        };
+
+        var outcome = InvoiceParser.Parse(blocks, page, region);
+        var rec = outcome.Record!;
+
+        Assert.Equal("示例购买方有限公司", rec.BuyerName);
+        Assert.Equal("示例销售方有限公司", rec.SellerName);
+        Assert.Equal(45.66m, rec.TotalAmount);
+        Assert.Equal(5.94m, rec.TotalTax);
+        Assert.Equal(51.60m, rec.TotalWithTax);
+        Assert.Equal(2, rec.Items.Count);
+        Assert.Equal("*文具*得力（deli）票夹90mm号书夹办公用品资料夹2只+", rec.Items[0].Name);
+        Assert.Equal("TP402", rec.Items[0].Specification);
+        Assert.Equal("只", rec.Items[0].Unit);
+        Assert.Equal(5m, rec.Items[0].Quantity);
+        Assert.Equal(11.858m, rec.Items[0].UnitPrice);
+        Assert.Equal(59.29m, rec.Items[0].Amount);
+        Assert.Equal(7.71m, rec.Items[0].TaxAmount);
+        Assert.Equal("*文具*得力（deli）票夹90mm2只+", rec.Items[1].Name);
+        Assert.Equal(-13.63m, rec.Items[1].Amount);
+        Assert.Equal(-1.77m, rec.Items[1].TaxAmount);
+    }
+
+    [Fact]
+    public void Parse_SplitsMergedNameAndSpec_InfersMissingQuantity_AndExtractsRemarks()
+    {
+        var page = new DocumentPage { FilePath = "merged_spec.jpg", PageIndex = 0, PageCount = 1 };
+        var region = new InvoiceRegion { Bounds = new BoundingBox(0, 0, 1506, 1008), Label = "票据 #1" };
+
+        var blocks = new[]
+        {
+            MakeBlock("电子发票（增值税专用发票）", 450, 50, 500, 60),
+            MakeBlock("发票号码：00000000000000000003", 1095, 76, 343, 36),
+            MakeBlock("开票日期：2026年10月22日", 1093, 120, 272, 31),
+            MakeBlock("项目名称", 112, 376, 99, 31),
+            MakeBlock("规格型号", 296, 376, 98, 31),
+            MakeBlock("单位", 472, 374, 77, 33),
+            MakeBlock("数量", 657, 374, 76, 32),
+            MakeBlock("单价", 834, 374, 78, 33),
+            MakeBlock("金额", 1014, 374, 78, 33),
+            MakeBlock("税率/征收率", 1113, 376, 134, 31),
+            MakeBlock("税额", 1375, 372, 81, 35),
+
+            // Name box crosses into 规格型号 (Right=352 > Spec.X=296) with trailing "16*9", followed by wrapped name line
+            MakeBlock("*黑色金属冶炼压延品*螺16*9", 32, 461, 320, 35),
+            MakeBlock("吨", 491, 463, 36, 33),
+            MakeBlock("19.38", 830, 463, 80, 32),
+            MakeBlock("58.14", 990, 464, 102, 32),
+            MakeBlock("13%", 1160, 464, 46, 30),
+            MakeBlock("7.56", 1375, 464, 88, 32),
+            MakeBlock("纹钢HRB400E", 32, 493, 132, 33),
+
+            MakeBlock("合", 147, 653, 25, 28),
+            MakeBlock("计", 258, 651, 27, 30),
+            MakeBlock("¥58.14", 966, 648, 131, 32),
+            MakeBlock("¥7.56", 1347, 649, 117, 34),
+            MakeBlock("价税合计(大写）", 118, 696, 178, 35),
+            MakeBlock("（小写）¥65.70", 1025, 691, 224, 40),
+            MakeBlock("备", 44, 774, 25, 31),
+            MakeBlock("注", 42, 815, 29, 29),
+            MakeBlock("工程名称：示例工程", 79, 740, 703, 30),
+            MakeBlock("开票人：示例开票人", 135, 916, 168, 36)
+        };
+
+        var outcome = InvoiceParser.Parse(blocks, page, region);
+        var rec = outcome.Record!;
+
+        Assert.Single(rec.Items);
+        Assert.Equal("*黑色金属冶炼压延品*螺纹钢HRB400E", rec.Items[0].Name);
+        Assert.Equal("16*9", rec.Items[0].Specification);
+        Assert.Equal("吨", rec.Items[0].Unit);
+        Assert.Equal(3m, rec.Items[0].Quantity);
+        Assert.Equal(19.38m, rec.Items[0].UnitPrice);
+        Assert.Equal("工程名称：示例工程", rec.Remarks);
+        Assert.True(rec.FieldBounds.ContainsKey(nameof(InvoiceRecord.Remarks)));
+    }
 }

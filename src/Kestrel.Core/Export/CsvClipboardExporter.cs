@@ -58,6 +58,10 @@ public static class CsvClipboardExporter
         sb.AppendLine($"合计金额: {FormatDecimal(record.TotalAmount)}");
         sb.AppendLine($"合计税额: {FormatDecimal(record.TotalTax)}");
         sb.AppendLine($"价税合计: {FormatDecimal(record.TotalWithTax)}");
+        if (!string.IsNullOrWhiteSpace(record.Remarks))
+        {
+            sb.AppendLine($"备注: {record.Remarks}");
+        }
         return sb.ToString();
     }
 

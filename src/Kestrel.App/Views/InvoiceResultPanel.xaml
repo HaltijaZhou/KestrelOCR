@@ -275,7 +275,7 @@
                 </Border>
 
                 <!-- Section 4: Line Items -->
-                <Border Style="{StaticResource IndustrialCard}">
+                <Border Style="{StaticResource IndustrialCard}" Margin="0,0,0,10">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
@@ -292,27 +292,92 @@
                                   GridLinesVisibility="All"
                                   BorderThickness="0"
                                   HorizontalAlignment="Stretch"
-                                  HorizontalScrollBarVisibility="Disabled"
+                                  HorizontalScrollBarVisibility="Auto"
+                                  FrozenColumnCount="1"
                                   FontSize="12.5"
-                                  MaxHeight="240"
+                                  MaxHeight="260"
                                   PreviewMouseLeftButtonDown="ItemsGrid_PreviewMouseLeftButtonDown"
                                   CurrentCellChanged="ItemsGrid_CurrentCellChanged">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="名称" Binding="{Binding Name}" Width="*" MinWidth="140">
+                                <DataGridTextColumn Header="名称" Binding="{Binding Name}" Width="180" MinWidth="130">
                                     <DataGridTextColumn.ElementStyle>
                                         <Style TargetType="TextBlock">
                                             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
                                             <Setter Property="VerticalAlignment" Value="Center" />
                                             <Setter Property="Padding" Value="2,0" />
+                                            <Setter Property="ToolTip" Value="{Binding Name}" />
                                         </Style>
                                     </DataGridTextColumn.ElementStyle>
                                 </DataGridTextColumn>
-                                <DataGridTextColumn Header="金额" Binding="{Binding Amount}" Width="82" MinWidth="70" ElementStyle="{StaticResource DataGridMonoRightText}" />
-                                <DataGridTextColumn Header="税率" Binding="{Binding TaxRate}" Width="56" MinWidth="48" ElementStyle="{StaticResource DataGridMonoRightText}" />
-                                <DataGridTextColumn Header="税额" Binding="{Binding TaxAmount}" Width="76" MinWidth="66" ElementStyle="{StaticResource DataGridMonoRightText}" />
+                                <DataGridTextColumn Header="规格型号" Binding="{Binding Specification}" Width="Auto" MinWidth="68">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                            <Setter Property="VerticalAlignment" Value="Center" />
+                                            <Setter Property="Padding" Value="4,0" />
+                                            <Setter Property="ToolTip" Value="{Binding Specification}" />
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="单位" Binding="{Binding Unit}" Width="Auto" MinWidth="46">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="HorizontalAlignment" Value="Center" />
+                                            <Setter Property="VerticalAlignment" Value="Center" />
+                                            <Setter Property="Padding" Value="4,0" />
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="数量" Binding="{Binding Quantity}" Width="Auto" MinWidth="64">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource DataGridMonoRightText}">
+                                            <Setter Property="ToolTip" Value="{Binding Quantity}" />
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="单价" Binding="{Binding UnitPrice}" Width="Auto" MinWidth="112">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource DataGridMonoRightText}">
+                                            <Setter Property="ToolTip" Value="{Binding UnitPrice}" />
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="金额" Binding="{Binding Amount}" Width="Auto" MinWidth="84">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource DataGridMonoRightText}">
+                                            <Setter Property="ToolTip" Value="{Binding Amount}" />
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="税率" Binding="{Binding TaxRate}" Width="Auto" MinWidth="54" ElementStyle="{StaticResource DataGridMonoRightText}" />
+                                <DataGridTextColumn Header="税额" Binding="{Binding TaxAmount}" Width="Auto" MinWidth="78">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource DataGridMonoRightText}">
+                                            <Setter Property="ToolTip" Value="{Binding TaxAmount}" />
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
                             </DataGrid.Columns>
                         </DataGrid>
                     </Grid>
+                </Border>
+
+                <!-- Section 5: Remarks -->
+                <Border Style="{StaticResource IndustrialCard}">
+                    <StackPanel>
+                        <Border Style="{StaticResource CardHeaderStrip}">
+                            <TextBlock Text="备注" Style="{StaticResource SectionLabelText}" />
+                        </Border>
+                        <TextBox x:Name="RemarksBox"
+                                 Style="{StaticResource FieldTextBox}"
+                                 Margin="12,10,12,12"
+                                 MinHeight="46"
+                                 TextWrapping="Wrap"
+                                 AcceptsReturn="True"
+                                 VerticalContentAlignment="Top"
+                                 GotFocus="FieldBox_GotFocus"
+                                 Tag="Remarks" />
+                    </StackPanel>
                 </Border>
             </StackPanel>
         </ScrollViewer>

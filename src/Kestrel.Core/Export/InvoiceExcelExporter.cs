@@ -43,14 +43,16 @@ public static class InvoiceExcelExporter
             var row = i + 2;
 
             ws.Cell(row, 1).Value = i + 1;
+            ws.Cell(row, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
             ws.Cell(row, 2).Value = r.InvoiceType;
-            ws.Cell(row, 3).Value = r.InvoiceCode;
-            ws.Cell(row, 4).Value = r.InvoiceNumber;
-            ws.Cell(row, 5).Value = r.IssueDate;
+            SetTextCell(ws.Cell(row, 3), r.InvoiceCode);
+            SetTextCell(ws.Cell(row, 4), r.InvoiceNumber);
+            SetTextCell(ws.Cell(row, 5), r.IssueDate);
+            ws.Cell(row, 5).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
             ws.Cell(row, 6).Value = r.BuyerName;
-            ws.Cell(row, 7).Value = r.BuyerTaxId;
+            SetTextCell(ws.Cell(row, 7), r.BuyerTaxId);
             ws.Cell(row, 8).Value = r.SellerName;
-            ws.Cell(row, 9).Value = r.SellerTaxId;
+            SetTextCell(ws.Cell(row, 9), r.SellerTaxId);
 
             SetCurrencyCell(ws.Cell(row, 10), r.TotalAmount);
             SetCurrencyCell(ws.Cell(row, 11), r.TotalTax);
@@ -63,13 +65,18 @@ public static class InvoiceExcelExporter
                 .Distinct());
 
             ws.Cell(row, 13).Value = statusText;
+            ws.Cell(row, 13).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
             ws.Cell(row, 14).Value = issueText;
+            ws.Cell(row, 14).Style.Alignment.WrapText = true;
             ws.Cell(row, 15).Value = sourcesText;
             ws.Cell(row, 16).Value = r.Remarks;
+            ws.Cell(row, 16).Style.Alignment.WrapText = true;
 
             var rowRange = ws.Range(row, 1, row, headers.Length);
+            rowRange.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
             rowRange.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
             rowRange.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
+            ws.Row(row).Height = 20;
 
             if (r.HasErrors)
             {
@@ -82,7 +89,19 @@ public static class InvoiceExcelExporter
         }
 
         ws.SheetView.FreezeRows(1);
-        ws.Columns().AdjustToContents(1, 50);
+        ExcelLayoutHelper.AutoFitColumnsCjkAware(
+            ws,
+            headers.Length,
+            minWidth: 8,
+            maxWidth: 65,
+            minColumnWidths: new Dictionary<int, double>
+            {
+                [4] = 24, // 发票号码（20位）
+                [5] = 14, // 开票日期
+                [10] = 15, // 合计金额
+                [11] = 14, // 合计税额
+                [12] = 15  // 价税合计
+            });
     }
 
     private static void WriteItemsSheet(IXLWorksheet ws, IReadOnlyList<InvoiceRecord> records)
@@ -101,27 +120,46 @@ public static class InvoiceExcelExporter
             for (var idx = 0; idx < r.Items.Count; idx++)
             {
                 var item = r.Items[idx];
-                ws.Cell(row, 1).Value = r.InvoiceCode;
-                ws.Cell(row, 2).Value = r.InvoiceNumber;
+                SetTextCell(ws.Cell(row, 1), r.InvoiceCode);
+                SetTextCell(ws.Cell(row, 2), r.InvoiceNumber);
                 ws.Cell(row, 3).Value = idx + 1;
+                ws.Cell(row, 3).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
                 ws.Cell(row, 4).Value = item.Name;
-                ws.Cell(row, 5).Value = item.Specification;
+                ws.Cell(row, 4).Style.Alignment.WrapText = true;
+                SetTextCell(ws.Cell(row, 5), item.Specification);
                 ws.Cell(row, 6).Value = item.Unit;
-                SetDecimalCell(ws.Cell(row, 7), item.Quantity, "0.####");
-                SetDecimalCell(ws.Cell(row, 8), item.UnitPrice, "0.00##");
+                ws.Cell(row, 6).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                SetDecimalCell(ws.Cell(row, 7), item.Quantity, "0.######");
+                SetDecimalCell(ws.Cell(row, 8), item.UnitPrice, "0.00##########");
                 SetCurrencyCell(ws.Cell(row, 9), item.Amount);
-                ws.Cell(row, 10).Value = item.TaxRate;
+                SetTextCell(ws.Cell(row, 10), item.TaxRate);
+                ws.Cell(row, 10).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
                 SetCurrencyCell(ws.Cell(row, 11), item.TaxAmount);
 
                 var rowRange = ws.Range(row, 1, row, headers.Length);
+                rowRange.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
                 rowRange.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
                 rowRange.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
+                ws.Row(row).Height = 20;
                 row++;
             }
         }
 
         ws.SheetView.FreezeRows(1);
-        ws.Columns().AdjustToContents(1, 50);
+        ExcelLayoutHelper.AutoFitColumnsCjkAware(
+            ws,
+            headers.Length,
+            minWidth: 8,
+            maxWidth: 65,
+            minColumnWidths: new Dictionary<int, double>
+            {
+                [2] = 24, // 发票号码
+                [5] = 12, // 规格型号
+                [7] = 12, // 数量
+                [8] = 20, // 单价（支持高精度不含税单价）
+                [9] = 15, // 金额
+                [11] = 14 // 税额
+            });
     }
 
     private static void WriteHeaderRow(IXLWorksheet ws, string[] headers)
@@ -137,8 +175,16 @@ public static class InvoiceExcelExporter
         headerRange.Style.Font.FontColor = XLColor.White;
         headerRange.Style.Fill.BackgroundColor = HeaderFill;
         headerRange.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+        headerRange.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
         headerRange.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
         headerRange.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
+        ws.Row(1).Height = 24;
+    }
+
+    private static void SetTextCell(IXLCell cell, string? value)
+    {
+        cell.Style.NumberFormat.Format = "@";
+        cell.Value = value ?? string.Empty;
     }
 
     private static void SetCurrencyCell(IXLCell cell, decimal? value) =>
@@ -150,6 +196,7 @@ public static class InvoiceExcelExporter
         {
             cell.Value = value.Value;
             cell.Style.NumberFormat.Format = numberFormat;
+            cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
         }
         else
         {

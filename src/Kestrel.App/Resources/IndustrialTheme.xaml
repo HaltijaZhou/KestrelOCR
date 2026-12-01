@@ -357,9 +357,11 @@
     <Style x:Key="DataGridMonoRightText" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource Font.Mono}" />
         <Setter Property="FontSize" Value="12" />
-        <Setter Property="HorizontalAlignment" Value="Right" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="TextAlignment" Value="Right" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         <Setter Property="VerticalAlignment" Value="Center" />
-        <Setter Property="Padding" Value="2,0" />
+        <Setter Property="Padding" Value="4,0" />
     </Style>
 
     <!-- Secondary Machined Button -->

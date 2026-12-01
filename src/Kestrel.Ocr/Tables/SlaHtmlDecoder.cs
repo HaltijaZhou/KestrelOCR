@@ -24,7 +24,7 @@ public static partial class SlaHtmlDecoder
     [GeneratedRegex(@"rowspan\s*=\s*""?(\d+)""?", RegexOptions.IgnoreCase)]
     private static partial Regex RowSpanRegex();
 
-    public static IReadOnlyList<string> LoadVocab(string dictPath)
+    public static IReadOnlyList<string> LoadVocab(string dictPath, bool mergeNoSpanStructure = false)
     {
         if (!File.Exists(dictPath))
         {
@@ -35,6 +35,41 @@ public static partial class SlaHtmlDecoder
             .Select(l => l.TrimEnd('\r', '\n'))
             .Where(l => l.Length > 0)
             .ToList();
+
+        return BuildVocab(lines, mergeNoSpanStructure);
+    }
+
+    public static IReadOnlyList<string> LoadVocabFromMetadata(string characterMetadata)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(characterMetadata);
+
+        var lines = characterMetadata
+            .Split('\n')
+            .Select(l => l.TrimEnd('\r'))
+            .Where(l => l.Length > 0)
+            .ToList();
+
+        return BuildVocab(lines, mergeNoSpanStructure: false);
+    }
+
+    public static IReadOnlyList<string> BuildVocab(IEnumerable<string> rawTokens, bool mergeNoSpanStructure = false)
+    {
+        ArgumentNullException.ThrowIfNull(rawTokens);
+
+        var lines = rawTokens
+            .Select(l => l.TrimEnd('\r', '\n'))
+            .Where(l => l.Length > 0)
+            .ToList();
+
+        if (mergeNoSpanStructure)
+        {
+            var hasMergedTd = lines.Any(l => l.Trim().Equals("<td></td>", StringComparison.OrdinalIgnoreCase));
+            if (!hasMergedTd)
+            {
+                lines.RemoveAll(l => l.Trim().Equals("<td>", StringComparison.OrdinalIgnoreCase));
+                lines.Add("<td></td>");
+            }
+        }
 
         var vocab = new List<string>(lines.Count + 2);
         if (lines.Count == 0 || !IsStartToken(lines[0]))
@@ -125,7 +160,8 @@ public static partial class SlaHtmlDecoder
                 continue;
             }
 
-            if (trimmed.Equals("<td>", StringComparison.OrdinalIgnoreCase))
+            if (trimmed.Equals("<td>", StringComparison.OrdinalIgnoreCase) ||
+                trimmed.Equals("<td></td>", StringComparison.OrdinalIgnoreCase))
             {
                 if (currentRow < 0) currentRow = 0;
                 currentCol = NextFreeColumn(occupied, currentRow, currentCol);
@@ -167,10 +203,14 @@ public static partial class SlaHtmlDecoder
                     if (currentRow < 0) currentRow = 0;
                     currentCol = NextFreeColumn(occupied, currentRow, currentCol);
 
-                    var box = ExtractBoundingBox(bboxPreds, step, bboxStride, imgWidth, imgHeight, isNormalized);
-                    if (box.IsEmpty && tdStartStep >= 0)
+                    // PaddleOCR SLANet emits spanned cell coordinates at the "<td" step, not ">".
+                    // Fall back to ">" only if "<td" has no box (e.g. legacy synthetic sequences).
+                    var box = tdStartStep >= 0
+                        ? ExtractBoundingBox(bboxPreds, tdStartStep, bboxStride, imgWidth, imgHeight, isNormalized)
+                        : new BoundingBox(0f, 0f, 0f, 0f);
+                    if (box.IsEmpty)
                     {
-                        box = ExtractBoundingBox(bboxPreds, tdStartStep, bboxStride, imgWidth, imgHeight, isNormalized);
+                        box = ExtractBoundingBox(bboxPreds, step, bboxStride, imgWidth, imgHeight, isNormalized);
                     }
 
                     cells.Add(new SlaRawCell(currentRow, currentCol, pendingRowSpan, pendingColSpan, box));

@@ -25,8 +25,6 @@ public sealed class SLANetTableEngine : ITableEngine
             throw new FileNotFoundException("SLANet ONNX model not found.", modelPath);
         }
 
-        _vocab = SlaHtmlDecoder.LoadVocab(dictPath);
-
         var threads = Math.Max(1, maxCpuThreads);
         using var options = new SessionOptions
         {
@@ -37,6 +35,19 @@ public sealed class SLANetTableEngine : ITableEngine
 
         _session = new InferenceSession(modelPath, options);
         _inputName = _session.InputMetadata.Keys.First();
+
+        // Prefer the vocabulary embedded in the ONNX model metadata (slanet-plus embeds the exact
+        // merge_no_span_structure token list with "<td></td>" at index 48). Fall back to dictPath
+        // with merge_no_span_structure enabled if the model does not embed "character" metadata.
+        if (_session.ModelMetadata.CustomMetadataMap.TryGetValue("character", out var embeddedChars) &&
+            !string.IsNullOrWhiteSpace(embeddedChars))
+        {
+            _vocab = SlaHtmlDecoder.LoadVocabFromMetadata(embeddedChars);
+        }
+        else
+        {
+            _vocab = SlaHtmlDecoder.LoadVocab(dictPath, mergeNoSpanStructure: true);
+        }
     }
 
     public TableGrid RecognizeTable(SKBitmap image, IReadOnlyList<OcrTextBlock> ocrBlocks)
@@ -44,6 +55,13 @@ public sealed class SLANetTableEngine : ITableEngine
         ArgumentNullException.ThrowIfNull(image);
         ArgumentNullException.ThrowIfNull(ocrBlocks);
         ObjectDisposedException.ThrowIf(_disposed, this);
+
+        // Fast, exact path for bordered (wired) tables: avoids 488x488 downscale drift and
+        // SLANet's rowspan="20" vocabulary ceiling on tall Excel/financial tables.
+        if (WiredTableDetector.TryDetect(image, ocrBlocks, out var wiredTable))
+        {
+            return TableCellMatcher.BuildTableGrid(wiredTable, ocrBlocks);
+        }
 
         var scale = Math.Min((float)ModelInputSize / Math.Max(1, image.Width), (float)ModelInputSize / Math.Max(1, image.Height));
         var scaledW = Math.Clamp((int)Math.Round(image.Width * scale), 1, ModelInputSize);
@@ -115,14 +133,15 @@ public sealed class SLANetTableEngine : ITableEngine
             for (var x = 0; x < scaledW; x++)
             {
                 var px = pixels[rowOffset + x];
-                var r = ((px.Red / 255f) - Mean[0]) / Std[0];
+                // PaddleOCR / RapidTable SLANet preprocessing uses OpenCV BGR channel order
+                var b = ((px.Blue / 255f) - Mean[0]) / Std[0];
                 var g = ((px.Green / 255f) - Mean[1]) / Std[1];
-                var b = ((px.Blue / 255f) - Mean[2]) / Std[2];
+                var r = ((px.Red / 255f) - Mean[2]) / Std[2];
 
                 var dstIdx = dstRowOffset + x;
-                span[dstIdx] = r;
+                span[dstIdx] = b;
                 span[planeSize + dstIdx] = g;
-                span[(2 * planeSize) + dstIdx] = b;
+                span[(2 * planeSize) + dstIdx] = r;
             }
         }
 

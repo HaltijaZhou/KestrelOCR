@@ -99,6 +99,7 @@ public partial class InvoiceResultPanel : UserControl
             TotalAmountBox.Text = record.TotalAmount?.ToString("0.00", CultureInfo.InvariantCulture) ?? string.Empty;
             TotalTaxBox.Text = record.TotalTax?.ToString("0.00", CultureInfo.InvariantCulture) ?? string.Empty;
             TotalWithTaxBox.Text = record.TotalWithTax?.ToString("0.00", CultureInfo.InvariantCulture) ?? string.Empty;
+            RemarksBox.Text = record.Remarks;
 
             ItemsGrid.ItemsSource = record.Items;
 
@@ -136,6 +137,7 @@ public partial class InvoiceResultPanel : UserControl
         TotalAmountBox.LostFocus += (_, _) => CommitTextField(r => r.TotalAmount = ParseNullableDecimal(TotalAmountBox.Text));
         TotalTaxBox.LostFocus += (_, _) => CommitTextField(r => r.TotalTax = ParseNullableDecimal(TotalTaxBox.Text));
         TotalWithTaxBox.LostFocus += (_, _) => CommitTextField(r => r.TotalWithTax = ParseNullableDecimal(TotalWithTaxBox.Text));
+        RemarksBox.LostFocus += (_, _) => CommitTextField(r => r.Remarks = RemarksBox.Text.Trim());
     }
 
     private void CommitTextField(Action<InvoiceRecord> apply)

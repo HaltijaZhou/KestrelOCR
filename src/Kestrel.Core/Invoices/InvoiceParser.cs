@@ -58,6 +58,9 @@ public static partial class InvoiceParser
     [GeneratedRegex(@"负?[零壹贰貮叁肆伍陆柒捌玖拾佰仟万亿圆园元角分整正]+")]
     private static partial Regex ChineseUpperAmountRegex();
 
+    [GeneratedRegex(@"(?<=[\u4e00-\u9fff\s])([A-Za-z0-9][A-Za-z0-9\*\-×xX/\.\+]*)$")]
+    private static partial Regex TrailingSpecInNameRegex();
+
     public static InvoiceParseOutcome Parse(
         IReadOnlyList<OcrTextBlock> regionBlocks,
         DocumentPage page,
@@ -131,6 +134,7 @@ public static partial class InvoiceParser
 
         ExtractParties(blocks, region.Bounds, record);
         ExtractTotals(blocks, region.Bounds, record);
+        ExtractRemarks(blocks, region.Bounds, record);
         record.Items = ExtractItems(blocks, region.Bounds, page.Id);
 
         // Fallback: if TotalAmount/TotalTax missing but Items have sums
@@ -282,6 +286,8 @@ public static partial class InvoiceParser
         var nameMatches = new List<(string Name, OcrTextBlock Block)>();
         var taxMatches = new List<(string TaxId, OcrTextBlock Block)>();
 
+        var seenNameBlocks = new HashSet<OcrTextBlock>(ReferenceEqualityComparer.Instance);
+
         foreach (var blk in blocks)
         {
             var text = blk.Text.Trim();
@@ -291,12 +297,35 @@ public static partial class InvoiceParser
                 var candidate = nameMatch.Groups[1].Value.Trim();
                 if (!string.IsNullOrWhiteSpace(candidate) && !candidate.StartsWith("纳税人", StringComparison.Ordinal))
                 {
-                    nameMatches.Add((candidate, blk));
+                    if (seenNameBlocks.Add(blk))
+                    {
+                        nameMatches.Add((candidate, blk));
+                    }
                 }
                 else
                 {
                     var right = FindRightNeighbor(blocks, blk);
-                    if (right is not null && !right.Text.Contains("名称", StringComparison.Ordinal))
+                    if (right is not null && !right.Text.Contains("名称", StringComparison.Ordinal) && seenNameBlocks.Add(right))
+                    {
+                        nameMatches.Add((right.Text.Trim(), right));
+                    }
+                }
+            }
+            else if (Regex.Match(text, @"^称\s*[：:]\s*(.*)$") is { Success: true } splitNameMatch)
+            {
+                // RapidOCR occasionally splits "名" and "称：公司名" into two adjacent horizontal boxes
+                var candidate = splitNameMatch.Groups[1].Value.Trim();
+                if (!string.IsNullOrWhiteSpace(candidate) && !candidate.StartsWith("纳税人", StringComparison.Ordinal))
+                {
+                    if (seenNameBlocks.Add(blk))
+                    {
+                        nameMatches.Add((candidate, blk));
+                    }
+                }
+                else
+                {
+                    var right = FindRightNeighbor(blocks, blk);
+                    if (right is not null && !right.Text.Contains("名称", StringComparison.Ordinal) && seenNameBlocks.Add(right))
                     {
                         nameMatches.Add((right.Text.Trim(), right));
                     }
@@ -400,14 +429,16 @@ public static partial class InvoiceParser
     private static void ExtractTotals(List<OcrTextBlock> blocks, BoundingBox regionBounds, InvoiceRecord record)
     {
         var lowerHalfY = regionBounds.Y + (regionBounds.Height * 0.45f);
+        var (summaryAnchor, summarySecondBlock) = FindSummaryTotalAnchor(blocks, regionBounds);
 
         // 1. 价税合计（小写优先，缺失或小数点丢失时回退到大写金额）
         var totalRowAnchors = blocks
             .Where(b => b.Text.Contains("价税合计", StringComparison.Ordinal) ||
                         b.Text.Contains("小写", StringComparison.Ordinal) ||
                         (b.Bounds.CenterY >= lowerHalfY && b.Text.Contains("大写", StringComparison.Ordinal)))
-            .OrderBy(b => b.Text.Contains("价税合计", StringComparison.Ordinal) ? 0
-                : b.Text.Contains("小写", StringComparison.Ordinal) ? 1 : 2)
+            .OrderBy(b => b.Text.Contains("小写", StringComparison.Ordinal) && ParseLastCurrency(b.Text).HasValue ? 0
+                : b.Text.Contains("价税合计", StringComparison.Ordinal) ? 1
+                : b.Text.Contains("小写", StringComparison.Ordinal) ? 2 : 3)
             .ThenByDescending(b => b.Bounds.CenterY >= lowerHalfY)
             .ThenBy(b => b.Bounds.CenterY)
             .ToList();
@@ -422,9 +453,31 @@ public static partial class InvoiceParser
                 break;
             }
 
+            var hasDistinctSummaryAbove = summaryAnchor is not null &&
+                (anchor.Bounds.CenterY - summaryAnchor.Bounds.CenterY) >= 16f;
+
             var sameRow = blocks
-                .Where(b => Math.Abs(b.Bounds.CenterY - anchor.Bounds.CenterY) <= Math.Max(28f, anchor.Bounds.Height * 1.5f))
-                .OrderBy(b => HasCurrencySymbol(b.Text) ? 0 : 1)
+                .Where(b =>
+                {
+                    var tol = Math.Max(18f, Math.Min(anchor.Bounds.Height, b.Bounds.Height) * 0.85f);
+                    var distToAnchor = Math.Abs(b.Bounds.CenterY - anchor.Bounds.CenterY);
+                    if (distToAnchor > tol)
+                    {
+                        return false;
+                    }
+
+                    // Never pull values from the 合计 row above into the 价税合计 row
+                    if (hasDistinctSummaryAbove &&
+                        Math.Abs(b.Bounds.CenterY - summaryAnchor!.Bounds.CenterY) < distToAnchor)
+                    {
+                        return false;
+                    }
+
+                    return true;
+                })
+                .OrderBy(b => b.Text.Contains("小写", StringComparison.Ordinal) ? 0 : 1)
+                .ThenBy(b => HasCurrencySymbol(b.Text) ? 0 : 1)
+                .ThenBy(b => Math.Abs(b.Bounds.CenterY - anchor.Bounds.CenterY) <= 14f ? 0 : 1)
                 .ThenByDescending(b => b.Bounds.X)
                 .ToList();
 
@@ -485,14 +538,12 @@ public static partial class InvoiceParser
 
         if (!record.TotalAmount.HasValue || !record.TotalTax.HasValue)
         {
-            var (summaryAnchor, summarySecondBlock) = FindSummaryTotalAnchor(blocks, regionBounds);
-
             if (summaryAnchor is not null)
             {
                 var rowBlocks = blocks
                     .Where(b => !ReferenceEquals(b, summaryAnchor) &&
                                 !ReferenceEquals(b, summarySecondBlock) &&
-                                Math.Abs(b.Bounds.CenterY - summaryAnchor.Bounds.CenterY) <= Math.Max(24f, summaryAnchor.Bounds.Height * 1.4f))
+                                Math.Abs(b.Bounds.CenterY - summaryAnchor.Bounds.CenterY) <= Math.Max(18f, Math.Min(summaryAnchor.Bounds.Height, b.Bounds.Height) * 1.1f))
                     .OrderBy(b => b.Bounds.X)
                     .ToList();
 
@@ -548,7 +599,7 @@ public static partial class InvoiceParser
             b.Text.Contains("项目名称", StringComparison.Ordinal) ||
             b.Text.Contains("应税劳务", StringComparison.Ordinal));
 
-        var (summaryAnchor, _) = FindSummaryTotalAnchor(blocks, regionBounds, headerBlock?.Bounds.CenterY);
+        var (summaryAnchor, summarySecondBlock) = FindSummaryTotalAnchor(blocks, regionBounds, headerBlock?.Bounds.CenterY);
         var totalWithTaxAnchor = blocks.FirstOrDefault(b =>
             b.Text.Contains("价税合计", StringComparison.Ordinal) &&
             (headerBlock is null || b.Bounds.CenterY > headerBlock.Bounds.CenterY));
@@ -570,10 +621,15 @@ public static partial class InvoiceParser
         float maxY;
         if (summaryAnchor is not null)
         {
-            var summaryRowTol = Math.Max(24f, summaryAnchor.Bounds.Height * 1.4f);
-            maxY = blocks
-                .Where(b => Math.Abs(b.Bounds.CenterY - summaryAnchor.Bounds.CenterY) <= summaryRowTol)
-                .Min(b => b.Bounds.Y);
+            var summaryMidX = regionBounds.X + (regionBounds.Width * 0.45f);
+            var summaryRowBlocks = blocks
+                .Where(b =>
+                    ReferenceEquals(b, summaryAnchor) ||
+                    ReferenceEquals(b, summarySecondBlock) ||
+                    (b.Bounds.CenterX >= summaryMidX &&
+                     Math.Abs(b.Bounds.CenterY - summaryAnchor.Bounds.CenterY) <= Math.Max(14f, Math.Min(summaryAnchor.Bounds.Height, b.Bounds.Height) * 0.75f)))
+                .ToList();
+            maxY = summaryRowBlocks.Count > 0 ? summaryRowBlocks.Min(b => b.Bounds.Y) : summaryAnchor.Bounds.Y;
         }
         else if (totalWithTaxAnchor is not null)
         {
@@ -594,7 +650,8 @@ public static partial class InvoiceParser
             return [];
         }
 
-        // Group into horizontal rows
+        // Group into horizontal rows, keeping vertically stacked blocks in the same column
+        // (e.g. tightly-spaced wrapped item name lines) on separate rows in Y order.
         var rows = new List<List<OcrTextBlock>>();
         foreach (var blk in bodyBlocks)
         {
@@ -603,7 +660,8 @@ public static partial class InvoiceParser
             {
                 var refBlk = row[0];
                 var tol = Math.Max(14f, Math.Min(refBlk.Bounds.Height, blk.Bounds.Height) * 0.7f);
-                if (Math.Abs(blk.Bounds.CenterY - refBlk.Bounds.CenterY) <= tol)
+                if (Math.Abs(blk.Bounds.CenterY - refBlk.Bounds.CenterY) <= tol &&
+                    !HasStrongHorizontalOverlap(row, blk))
                 {
                     row.Add(blk);
                     placed = true;
@@ -696,6 +754,14 @@ public static partial class InvoiceParser
                     continue;
                 }
 
+                if (string.IsNullOrEmpty(item.Specification) &&
+                    IsLikelySpecBlock(blk, clean, rateBlock, layout))
+                {
+                    item.Specification = clean;
+                    SetItemFieldBounds(item, nameof(InvoiceItem.Specification), blk.Bounds);
+                    continue;
+                }
+
                 var normalized = NormalizeNumericText(clean);
                 var matches = NumberRegex().Matches(normalized);
                 if (matches.Count == 0)
@@ -731,6 +797,8 @@ public static partial class InvoiceParser
             }
 
             AssignItemNumericFields(item, numberTokens, rateBlock, layout);
+            TrySplitMergedNameAndSpec(item, ordered[0], layout);
+            TryInferMissingQuantityFromAmountAndPrice(item);
             items.Add(item);
         }
 
@@ -815,6 +883,22 @@ public static partial class InvoiceParser
             return null;
         }
 
+        var amountBounds = FindBounds(headerRowBlocks, t => t == "金额" || t.Contains("金额", StringComparison.Ordinal))
+            ?? FindPairedBounds(headerRowBlocks, "金", "额");
+        var taxRateBounds = FindBounds(headerRowBlocks, t => t.Contains("税率", StringComparison.Ordinal) || t.Contains("征收率", StringComparison.Ordinal));
+
+        // RapidOCR occasionally merges adjacent "金额" and "税率/征收率" headers into one box
+        if (amountBounds is not null &&
+            taxRateBounds is not null &&
+            Math.Abs(amountBounds.X - taxRateBounds.X) < 1f &&
+            Math.Abs(amountBounds.Width - taxRateBounds.Width) < 1f)
+        {
+            var splitW = amountBounds.Width * 0.42f;
+            var orig = amountBounds;
+            amountBounds = new BoundingBox(orig.X, orig.Y, splitW, orig.Height);
+            taxRateBounds = new BoundingBox(orig.X + splitW, orig.Y, Math.Max(1f, orig.Width - splitW), orig.Height);
+        }
+
         return new TableColumnLayout(
             Spec: FindBounds(headerRowBlocks, t => t.Contains("规格", StringComparison.Ordinal)),
             Unit: FindBounds(headerRowBlocks, t => t == "单位" || t.Contains("单位", StringComparison.Ordinal))
@@ -823,11 +907,31 @@ public static partial class InvoiceParser
                       ?? FindPairedBounds(headerRowBlocks, "数", "量"),
             UnitPrice: FindBounds(headerRowBlocks, t => t == "单价" || t.Contains("单价", StringComparison.Ordinal))
                        ?? FindPairedBounds(headerRowBlocks, "单", "价"),
-            Amount: FindBounds(headerRowBlocks, t => t == "金额" || t.Contains("金额", StringComparison.Ordinal))
-                    ?? FindPairedBounds(headerRowBlocks, "金", "额"),
-            TaxRate: FindBounds(headerRowBlocks, t => t.Contains("税率", StringComparison.Ordinal) || t.Contains("征收率", StringComparison.Ordinal)),
+            Amount: amountBounds,
+            TaxRate: taxRateBounds,
             TaxAmount: FindBounds(headerRowBlocks, t => t == "税额" || t.Contains("税额", StringComparison.Ordinal))
                        ?? FindPairedBounds(headerRowBlocks, "税", "额"));
+    }
+
+    private static bool HasStrongHorizontalOverlap(List<OcrTextBlock> row, OcrTextBlock candidate)
+    {
+        foreach (var existing in row)
+        {
+            var overlapX = Math.Min(existing.Bounds.Right, candidate.Bounds.Right) -
+                           Math.Max(existing.Bounds.X, candidate.Bounds.X);
+            if (overlapX <= 0f)
+            {
+                continue;
+            }
+
+            var minWidth = Math.Max(1f, Math.Min(existing.Bounds.Width, candidate.Bounds.Width));
+            if (overlapX / minWidth >= 0.45f)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static bool TryMergeWrappedItemName(
@@ -842,11 +946,6 @@ public static partial class InvoiceParser
             return false;
         }
 
-        if (ordered.Any(b => NumberRegex().IsMatch(NormalizeNumericText(b.Text))))
-        {
-            return false;
-        }
-
         var prev = items[^1];
         if (prev.SourceBounds is null)
         {
@@ -854,7 +953,14 @@ public static partial class InvoiceParser
         }
 
         var first = ordered[0];
-        var rightLimit = layout.Unit?.X
+        // A new VAT line item typically starts with "*税收分类简称*..."
+        if (first.Text.TrimStart().StartsWith('*'))
+        {
+            return false;
+        }
+
+        var rightLimit = layout.Spec?.X
+            ?? layout.Unit?.X
             ?? layout.Quantity?.X
             ?? layout.Amount?.X
             ?? layout.TaxRate?.X
@@ -892,6 +998,204 @@ public static partial class InvoiceParser
             ]);
         }
         return true;
+    }
+
+    private static bool IsLikelySpecBlock(
+        OcrTextBlock blk,
+        string clean,
+        OcrTextBlock? rateBlock,
+        TableColumnLayout layout)
+    {
+        if (layout.Spec is null || string.IsNullOrWhiteSpace(clean))
+        {
+            return false;
+        }
+
+        if (rateBlock is not null && blk.Bounds.CenterX >= rateBlock.Bounds.X)
+        {
+            return false;
+        }
+
+        var specLeft = layout.Spec.X - Math.Max(40f, layout.Spec.Width * 0.5f);
+        var specRight = layout.Unit is not null
+            ? (layout.Spec.Right + layout.Unit.X) / 2f
+            : layout.Quantity is not null
+                ? (layout.Spec.Right + layout.Quantity.X) / 2f
+                : layout.Spec.Right + Math.Max(40f, layout.Spec.Width * 0.5f);
+
+        return blk.Bounds.CenterX >= specLeft && blk.Bounds.CenterX < specRight;
+    }
+
+    private static void TrySplitMergedNameAndSpec(
+        InvoiceItem item,
+        OcrTextBlock nameBlock,
+        TableColumnLayout layout)
+    {
+        if (layout.Spec is null || !string.IsNullOrEmpty(item.Specification))
+        {
+            return;
+        }
+
+        // Only split when the Name OCR box physically extends across the left edge of 规格型号
+        if (nameBlock.Bounds.Right < layout.Spec.X + 12f)
+        {
+            return;
+        }
+
+        var match = TrailingSpecInNameRegex().Match(item.Name);
+        if (!match.Success || match.Index <= 0)
+        {
+            return;
+        }
+
+        var specText = match.Groups[1].Value.Trim();
+        var namePart = item.Name[..match.Index].TrimEnd();
+        if (string.IsNullOrWhiteSpace(namePart) || string.IsNullOrWhiteSpace(specText))
+        {
+            return;
+        }
+
+        item.Name = namePart;
+        item.Specification = specText;
+
+        var splitX = Math.Clamp(layout.Spec.X, nameBlock.Bounds.X + 1f, nameBlock.Bounds.Right - 1f);
+        SetItemFieldBounds(item, nameof(InvoiceItem.Name), new BoundingBox(
+            nameBlock.Bounds.X,
+            nameBlock.Bounds.Y,
+            Math.Max(1f, splitX - nameBlock.Bounds.X),
+            nameBlock.Bounds.Height));
+        SetItemFieldBounds(item, nameof(InvoiceItem.Specification), new BoundingBox(
+            splitX,
+            nameBlock.Bounds.Y,
+            Math.Max(1f, nameBlock.Bounds.Right - splitX),
+            nameBlock.Bounds.Height));
+    }
+
+    private static void TryInferMissingQuantityFromAmountAndPrice(InvoiceItem item)
+    {
+        if (item.Quantity.HasValue || !item.Amount.HasValue || !item.UnitPrice.HasValue || item.UnitPrice.Value == 0m)
+        {
+            return;
+        }
+
+        var rawQty = item.Amount.Value / item.UnitPrice.Value;
+        if (rawQty <= 0m)
+        {
+            return;
+        }
+
+        var roundedInt = Math.Round(rawQty, 0, MidpointRounding.AwayFromZero);
+        if (roundedInt >= 1m && Math.Abs((roundedInt * item.UnitPrice.Value) - item.Amount.Value) <= 0.01m)
+        {
+            item.Quantity = roundedInt;
+            return;
+        }
+
+        var rounded4 = Math.Round(rawQty, 4, MidpointRounding.AwayFromZero);
+        if (rounded4 > 0m && Math.Abs((rounded4 * item.UnitPrice.Value) - item.Amount.Value) <= 0.01m)
+        {
+            item.Quantity = rounded4 / 1.000000000000000000000000000000m;
+        }
+    }
+
+    private static void ExtractRemarks(List<OcrTextBlock> blocks, BoundingBox regionBounds, InvoiceRecord record)
+    {
+        var lowerHalfY = regionBounds.Y + (regionBounds.Height * 0.45f);
+        var totalRowBlocks = blocks
+            .Where(b => b.Bounds.CenterY >= lowerHalfY &&
+                        (b.Text.Contains("价税合计", StringComparison.Ordinal) ||
+                         b.Text.Contains("小写", StringComparison.Ordinal)))
+            .ToList();
+
+        if (totalRowBlocks.Count == 0)
+        {
+            return;
+        }
+
+        var minRemarkY = totalRowBlocks.Max(b => b.Bounds.Bottom);
+
+        var footerBlock = blocks.FirstOrDefault(b =>
+            b.Bounds.CenterY > minRemarkY &&
+            (b.Text.Contains("开票人", StringComparison.Ordinal) ||
+             b.Text.Contains("收款人", StringComparison.Ordinal) ||
+             b.Text.Contains("复核", StringComparison.Ordinal)));
+
+        var maxRemarkY = footerBlock is not null
+            ? footerBlock.Bounds.Y
+            : regionBounds.Bottom;
+
+        if (maxRemarkY <= minRemarkY + 4f)
+        {
+            return;
+        }
+
+        var leftLabelLimitX = regionBounds.X + (regionBounds.Width * 0.25f);
+        var remarkLabelBlocks = blocks
+            .Where(b => b.Bounds.CenterY > minRemarkY &&
+                        b.Bounds.CenterY < maxRemarkY &&
+                        b.Bounds.CenterX <= leftLabelLimitX &&
+                        b.Text.Trim() is "备" or "注" or "备注")
+            .ToList();
+
+        var remarkLabelSet = new HashSet<OcrTextBlock>(remarkLabelBlocks, ReferenceEqualityComparer.Instance);
+        var minContentX = remarkLabelBlocks.Count > 0
+            ? remarkLabelBlocks.Max(b => b.Bounds.Right) - 4f
+            : regionBounds.X;
+
+        var contentBlocks = blocks
+            .Where(b => !remarkLabelSet.Contains(b) &&
+                        b.Bounds.CenterY > minRemarkY &&
+                        b.Bounds.CenterY < maxRemarkY &&
+                        b.Bounds.CenterX >= minContentX &&
+                        !b.Text.Contains("下载次数", StringComparison.Ordinal))
+            .OrderBy(b => b.Bounds.CenterY)
+            .ThenBy(b => b.Bounds.X)
+            .ToList();
+
+        if (contentBlocks.Count == 0)
+        {
+            return;
+        }
+
+        var lines = new List<List<OcrTextBlock>>();
+        foreach (var blk in contentBlocks)
+        {
+            var placed = false;
+            foreach (var line in lines)
+            {
+                var refBlk = line[0];
+                var tol = Math.Max(12f, Math.Min(refBlk.Bounds.Height, blk.Bounds.Height) * 0.6f);
+                if (Math.Abs(blk.Bounds.CenterY - refBlk.Bounds.CenterY) <= tol)
+                {
+                    line.Add(blk);
+                    placed = true;
+                    break;
+                }
+            }
+
+            if (!placed)
+            {
+                lines.Add([blk]);
+            }
+        }
+
+        var remarkText = string.Join(
+            "\n",
+            lines.Select(l => string.Join(" ", l.OrderBy(b => b.Bounds.X).Select(b => b.Text.Trim()))));
+
+        if (string.IsNullOrWhiteSpace(remarkText))
+        {
+            return;
+        }
+
+        record.Remarks = remarkText;
+        record.FieldBounds[nameof(InvoiceRecord.Remarks)] = BoundingBox.FromPoints(contentBlocks
+            .SelectMany(b => new[]
+            {
+                (b.Bounds.X, b.Bounds.Y),
+                (b.Bounds.Right, b.Bounds.Bottom)
+            }).ToArray());
+        record.FieldConfidences[nameof(InvoiceRecord.Remarks)] = contentBlocks.Min(b => b.Confidence);
     }
 
     private static bool IsLikelyUnitBlock(

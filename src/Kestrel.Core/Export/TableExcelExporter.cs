@@ -163,7 +163,7 @@ public static class TableExcelExporter
         fullRange.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
         fullRange.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
 
-        ws.Columns().AdjustToContents(1, 60);
+        ExcelLayoutHelper.AutoFitColumnsCjkAware(ws, grid.TotalCols, minWidth: 8, maxWidth: 65);
     }
 
     private static string MakeUniqueSheetName(string rawName, HashSet<string> usedNames)
