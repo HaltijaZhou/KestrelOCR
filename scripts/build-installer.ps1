@@ -128,6 +128,14 @@ try {
         & $publishScript -Configuration $Configuration -Runtime $Runtime -OutputDir $PublishDir
     }
 
+    # 3b. Ensure license artifacts exist even when reusing an older publish directory
+    foreach ($artifact in @("LICENSE.txt", "THIRD-PARTY-NOTICES.md")) {
+        Copy-Item -Path (Join-Path $repoRoot $artifact) -Destination $PublishDir -Force
+    }
+    $publishLicenseDir = Join-Path $PublishDir "licenses"
+    New-Item -ItemType Directory -Path $publishLicenseDir -Force | Out-Null
+    Copy-Item -Path (Join-Path $repoRoot "licenses/*") -Destination $publishLicenseDir -Force
+
     # 4. Compile the installer
     Write-Host "Compiling installer from '$issPath'..." -ForegroundColor Cyan
     & $IsccPath $issPath

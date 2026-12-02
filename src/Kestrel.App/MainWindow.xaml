@@ -5,6 +5,7 @@
         xmlns:views="clr-namespace:Kestrel.App.Views"
         xmlns:conv="clr-namespace:Kestrel.App.Converters"
         Title="Kestrel OCR · 离线发票与表格识别工作台"
+        Icon="pack://application:,,,/KestrelOCR;component/Resources/kestrel.ico"
         Width="1440"
         Height="880"
         MinWidth="1040"
@@ -261,6 +262,11 @@
                                   VerticalAlignment="Center" />
                             <TextBlock Text="设置" VerticalAlignment="Center" />
                         </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource ToolbarButton}"
+                            Margin="8,0,0,0"
+                            Click="OpenAbout_Click">
+                        <TextBlock Text="关于" VerticalAlignment="Center" />
                     </Button>
                 </StackPanel>
             </Grid>

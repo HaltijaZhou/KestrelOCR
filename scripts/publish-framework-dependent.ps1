@@ -24,6 +24,13 @@ try {
         throw "dotnet publish failed with exit code $LASTEXITCODE."
     }
 
+    # Include license and third-party notices so every binary distribution carries them
+    Copy-Item -Path (Join-Path $repoRoot "LICENSE.txt") -Destination $OutputDir -Force
+    Copy-Item -Path (Join-Path $repoRoot "THIRD-PARTY-NOTICES.md") -Destination $OutputDir -Force
+    $licenseDir = Join-Path $OutputDir "licenses"
+    New-Item -ItemType Directory -Path $licenseDir -Force | Out-Null
+    Copy-Item -Path (Join-Path $repoRoot "licenses/*") -Destination $licenseDir -Force
+
     # Verify zero ONNX weights or model caches exist in the publish output
     $onnxFiles = Get-ChildItem -Path $OutputDir -Recurse -Filter "*.onnx" -ErrorAction SilentlyContinue
     if ($onnxFiles -and $onnxFiles.Count -gt 0) {

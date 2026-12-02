@@ -4,8 +4,13 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <Version>0.1.0</Version>
-    <Authors>Kestrel</Authors>
+    <Authors>Kestrel OCR</Authors>
     <Product>Kestrel OCR</Product>
+    <AssemblyTitle>Kestrel OCR</AssemblyTitle>
+    <Description>Kestrel OCR · 离线发票与表格识别工作台</Description>
+    <Copyright>Copyright (C) 2026 HaltijaZhou</Copyright>
+    <PackageLicenseExpression>AGPL-3.0-or-later</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/HaltijaZhou/KestrelOCR</RepositoryUrl>
     <Deterministic>true</Deterministic>
   </PropertyGroup>
 </Project>

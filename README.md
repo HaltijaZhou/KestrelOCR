@@ -1,53 +1,65 @@
 # Kestrel OCR
 
-面向普通核显 / CPU Windows 笔记本的 `.NET 10 + WPF` 离线 OCR 桌面工具，专注**常规增值税发票**（含一图多票与《销货清单》续页）与**通用表格**的结构化识别、左右对照校对与 Excel/CSV 导出。
+**面向 Windows 的离线发票与表格识别工具。**
 
-## 架构概览
+Kestrel OCR 帮助财务、行政和日常办公用户，把发票图片、扫描件、PDF 和表格照片快速整理成可编辑、可导出的结构化数据。全部识别在本机完成，图片和文件不会上传到任何服务器。
 
-- `src/Kestrel.Core` (`net10.0`)：领域模型、本地设置持久化、模型清单与国内镜像断点续传/SHA256 校验、发票切分/解析/续页归并/校验、Excel/CSV/剪贴板导出。
-- `src/Kestrel.Ocr` (`net10.0`)：`SkiaSharp` EXIF 方向纠偏与图像变换、`PDFtoImage` 线程安全 PDF 渲染、`RapidOcrNet` 文本识别、纯 C# `SLANetTableEngine` ONNX 表格推理与异步识别调度管线。
-- `src/Kestrel.App` (`net10.0-windows`)：工业风极简三栏 WPF 工作台、双独立工作区（发票模式 / 表格模式）、首次启动模型下载向导、设置窗口。
-- `tests/Kestrel.Tests` (`net10.0-windows`)：xUnit 单元测试套件。
+## 主要功能
 
-## 开发构建与测试
+### 发票识别
 
-前置要求：Windows 10/11 (x64)、`.NET 10 SDK`（或更高版本包含 `net10.0` 目标包）。
+- 支持增值税发票、电子发票、扫描件和手机拍照
+- 一张图片里有多张发票时自动切分
+- 支持《销货清单》等多页续页，自动归并
+- 自动提取发票号码、日期、金额、税额、购买方与销售方等字段
+- 识别结果与原始图片左右对照，方便逐项校对
+- 低置信度字段高亮提示，支持手动框选区域重新识别
 
-```powershell
-# 还原并运行 Debug 测试
-dotnet test Kestrel.slnx -c Debug
+### 表格识别
 
-# 运行 Release 全量测试
-dotnet test Kestrel.slnx -c Release
-```
+- 识别通用表格图片和 PDF
+- 自动还原行列结构和合并单元格
+- 支持批量处理多张图片、多页 PDF
+- 导出为 Excel、CSV，或直接复制到剪贴板
+- 批量导出时可合并到同一个工作簿，每页一个 Sheet
 
-## 轻量化发布与打包
+### 离线与隐私
 
-主程序采用 **Framework-Dependent** 模式发布，**不包含任何 `.onnx` 模型权重**。首次启动时会自动校验 `%LocalAppData%\KestrelOCR\models\`，缺失时弹出国内镜像一键下载向导。
+- 所有识别在本机完成，不上传图片、发票或表格内容
+- 首次启动下载模型后，可完全离线使用
+- 适合对数据安全有要求的财务和企业环境
 
-```powershell
-# 生成轻量发布目录 publish/win-x64 并验证零 .onnx 残留
-pwsh -File scripts/publish-framework-dependent.ps1
-```
+### 轻量易用
 
-若本机已安装 Inno Setup 6 或 7，可一键发布并生成安装包（产物位于 `publish/installer/`）。脚本会自动选用已安装的最新版本：
+- 针对普通核显 / CPU 笔记本优化，无需独立显卡
+- 安装包体积小，不包含模型文件
+- 首次启动提供模型下载向导，支持国内镜像加速
+- 支持拖放导入、批量处理、图片旋转和区域框选
 
-```powershell
-pwsh -File scripts/build-installer.ps1
-```
+## 适用场景
 
-复用已有发布目录、跳过重新发布：
+- 财务发票录入、报销和台账整理
+- 进项、销项发票批量归档
+- 纸质表格、截图和 PDF 表格数字化
+- 需要离线处理、不能上传数据的办公环境
 
-```powershell
-pwsh -File scripts/build-installer.ps1 -SkipPublish
-```
+## 系统要求
 
-也可以手动分步执行：
+- Windows 10 / 11（64 位）
+- .NET 10 Desktop Runtime
+- 首次使用需要联网下载识别模型，之后可离线运行
 
-```powershell
-iscc installer/KestrelOcr.iss
-```
+## 安装
 
-## 模型清单维护 (`models-manifest.json`)
+下载 `KestrelOCR-Setup-*.exe` 安装包，按向导完成安装。首次启动会自动检查模型文件，缺失时引导下载。
 
-清单位于 [src/Kestrel.App/Resources/models-manifest.json](src/Kestrel.App/Resources/models-manifest.json)，记录了每个必备文件的 `role`、`relativePath`、`expectedBytes`、`sha256` 与多镜像 `mirrorUrls`（默认 `modelscope`，备用 `hf-mirror` 与 `github`）。更新模型版本时需同步更新字节数与小写十六进制 SHA256 校验值。
+## 许可证
+
+本项目以 **GNU Affero General Public License v3.0 或更高版本（AGPL-3.0-or-later）** 发布，完整条款见 [LICENSE.txt](LICENSE.txt)。
+
+Copyright (C) 2026 HaltijaZhou。
+
+- 源码仓库：<https://github.com/HaltijaZhou/KestrelOCR>
+- 第三方组件与模型来源：见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)
+- 本许可证不授予商标权；项目名称、图标与品牌标识不在 AGPL 授权范围内。
+- Kestrel OCR 与 Microsoft 的 Kestrel Web 服务器无关联。

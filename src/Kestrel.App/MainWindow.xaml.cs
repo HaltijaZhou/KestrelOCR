@@ -346,6 +346,11 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OpenAbout_Click(object sender, RoutedEventArgs e)
+    {
+        new AboutWindow { Owner = this }.ShowDialog();
+    }
+
     private void OpenSettings_Click(object sender, RoutedEventArgs e)
     {
         var settingsVm = new SettingsViewModel(

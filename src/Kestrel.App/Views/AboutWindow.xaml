@@ -1,0 +1,147 @@
+<Window x:Class="Kestrel.App.Views.AboutWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="关于 Kestrel OCR"
+        Icon="pack://application:,,,/KestrelOCR;component/Resources/kestrel.ico"
+        Width="560"
+        Height="470"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False">
+    <Grid Background="{StaticResource Brush.ChassisBg}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0"
+                Background="{StaticResource Brush.ToolbarBg}"
+                BorderBrush="{StaticResource Brush.ToolbarBorder}"
+                BorderThickness="0,0,0,1"
+                Padding="18,14">
+            <StackPanel Orientation="Horizontal">
+                <Image Source="pack://application:,,,/KestrelOCR;component/Resources/kestrel.ico"
+                       Width="44"
+                       Height="44"
+                       VerticalAlignment="Center" />
+                <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="Kestrel OCR"
+                               FontSize="20"
+                               FontWeight="Bold"
+                               Foreground="{StaticResource Brush.TextPrimary}" />
+                    <TextBlock Text="离线发票与表格识别工作台"
+                               FontSize="12"
+                               Foreground="{StaticResource Brush.TextSecondary}"
+                               Margin="0,3,0,0" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="18,14">
+            <StackPanel>
+                <Border Style="{StaticResource IndustrialCard}">
+                    <StackPanel>
+                        <Border Style="{StaticResource CardHeaderStrip}">
+                            <TextBlock Text="版本与许可" Style="{StaticResource SectionLabelText}" />
+                        </Border>
+
+                        <Grid Margin="14,12,14,14">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="88" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <TextBlock Grid.Row="0" Grid.Column="0"
+                                       Text="版本"
+                                       Foreground="{StaticResource Brush.TextSecondary}"
+                                       VerticalAlignment="Center" />
+                            <TextBlock Grid.Row="0" Grid.Column="1"
+                                       x:Name="VersionText"
+                                       Style="{StaticResource MonoNumberText}"
+                                       FontSize="12.5"
+                                       Foreground="{StaticResource Brush.TextPrimary}"
+                                       VerticalAlignment="Center" />
+
+                            <TextBlock Grid.Row="1" Grid.Column="0"
+                                       Text="许可证"
+                                       Foreground="{StaticResource Brush.TextSecondary}"
+                                       Margin="0,10,0,0"
+                                       VerticalAlignment="Top" />
+                            <TextBlock Grid.Row="1" Grid.Column="1"
+                                       FontSize="12.5"
+                                       Foreground="{StaticResource Brush.TextPrimary}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,10,0,0">
+                                GNU Affero General Public License v3.0 或更高版本（AGPL-3.0-or-later）
+                                <Hyperlink NavigateUri="https://www.gnu.org/licenses/agpl-3.0.html"
+                                           RequestNavigate="Hyperlink_RequestNavigate">查看条款</Hyperlink>
+                            </TextBlock>
+
+                            <TextBlock Grid.Row="2" Grid.Column="0"
+                                       Text="源码"
+                                       Foreground="{StaticResource Brush.TextSecondary}"
+                                       Margin="0,10,0,0"
+                                       VerticalAlignment="Top" />
+                            <TextBlock Grid.Row="2" Grid.Column="1"
+                                       FontSize="12.5"
+                                       TextWrapping="Wrap"
+                                       Margin="0,10,0,0">
+                                <Hyperlink NavigateUri="https://github.com/HaltijaZhou/KestrelOCR"
+                                           RequestNavigate="Hyperlink_RequestNavigate">https://github.com/HaltijaZhou/KestrelOCR</Hyperlink>
+                            </TextBlock>
+
+                            <TextBlock Grid.Row="3" Grid.Column="0"
+                                       Text="第三方组件"
+                                       Foreground="{StaticResource Brush.TextSecondary}"
+                                       Margin="0,10,0,0"
+                                       VerticalAlignment="Center" />
+                            <Button Grid.Row="3" Grid.Column="1"
+                                    Content="打开第三方许可清单"
+                                    Style="{StaticResource SecondaryButton}"
+                                    HorizontalAlignment="Left"
+                                    Margin="0,10,0,0"
+                                    Click="OpenThirdPartyNotices_Click" />
+
+                            <TextBlock Grid.Row="4" Grid.Column="0"
+                                       Text="版权"
+                                       Foreground="{StaticResource Brush.TextSecondary}"
+                                       Margin="0,10,0,0"
+                                       VerticalAlignment="Center" />
+                            <TextBlock Grid.Row="4" Grid.Column="1"
+                                       Text="Copyright (C) 2026 HaltijaZhou"
+                                       FontSize="12.5"
+                                       Foreground="{StaticResource Brush.TextPrimary}"
+                                       Margin="0,10,0,0"
+                                       VerticalAlignment="Center" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <TextBlock Text="本程序为自由软件，按 AGPL-3.0-or-later 发布，不提供任何担保。完整条款见安装目录中的 LICENSE.txt，或访问上方许可证链接。"
+                           FontSize="11.5"
+                           Foreground="{StaticResource Brush.TextMuted}"
+                           TextWrapping="Wrap"
+                           Margin="2,12,2,0" />
+            </StackPanel>
+        </ScrollViewer>
+
+        <Border Grid.Row="2"
+                Background="{StaticResource Brush.ToolbarBg}"
+                BorderBrush="{StaticResource Brush.ToolbarBorder}"
+                BorderThickness="0,1,0,0"
+                Padding="18,10">
+            <Button Content="关闭"
+                    Style="{StaticResource PrimaryButton}"
+                    HorizontalAlignment="Right"
+                    Click="Close_Click" />
+        </Border>
+    </Grid>
+</Window>

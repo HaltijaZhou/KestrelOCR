@@ -1,6 +1,6 @@
 #define MyAppName "Kestrel OCR"
 #define MyAppVersion "0.1.0"
-#define MyAppPublisher "Kestrel"
+#define MyAppPublisher "Kestrel OCR"
 #define MyAppExeName "KestrelOCR.exe"
 #define DotNet10Url "https://dotnet.microsoft.com/zh-cn/download/dotnet/10.0"
 
@@ -9,6 +9,7 @@ AppId={{8D4F5C1E-9C43-4F8B-A1E7-4B8F7E6A9210}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
+LicenseFile=..\LICENSE.txt
 DefaultDirName={autopf}\KestrelOCR
 DefaultGroupName={#MyAppName}
 AllowNoIcons=yes
@@ -17,6 +18,8 @@ OutputBaseFilename=KestrelOCR-Setup-{#MyAppVersion}-win-x64
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+SetupIconFile=..\src\Kestrel.App\Resources\kestrel.ico
+UninstallDisplayIcon={app}\{#MyAppExeName}
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=lowest
@@ -29,6 +32,7 @@ Name: "chinesesimplified"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
+; The publish directory already contains LICENSE.txt, THIRD-PARTY-NOTICES.md and licenses/
 Source: "..\publish\win-x64\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
