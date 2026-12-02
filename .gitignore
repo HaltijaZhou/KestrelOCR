@@ -14,7 +14,7 @@ artifacts/
 .vscode/
 
 # Local test models & downloaded weights (never commit .onnx weights)
-models/
+/models/
 *.onnx
 *.part
 
