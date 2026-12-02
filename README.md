@@ -30,7 +30,19 @@ dotnet test Kestrel.slnx -c Release
 pwsh -File scripts/publish-framework-dependent.ps1
 ```
 
-若本机已安装 Inno Setup (`iscc.exe`)，可执行：
+若本机已安装 Inno Setup 6 或 7，可一键发布并生成安装包（产物位于 `publish/installer/`）。脚本会自动选用已安装的最新版本：
+
+```powershell
+pwsh -File scripts/build-installer.ps1
+```
+
+复用已有发布目录、跳过重新发布：
+
+```powershell
+pwsh -File scripts/build-installer.ps1 -SkipPublish
+```
+
+也可以手动分步执行：
 
 ```powershell
 iscc installer/KestrelOcr.iss
